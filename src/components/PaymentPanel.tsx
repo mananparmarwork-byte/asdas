@@ -79,7 +79,7 @@ export function PaymentPanel({ quote }: { quote: Quote }) {
     if (applied <= 0) { toast('Enter an amount greater than zero.', 'error'); return; }
     const entry: QuotePayment = { id: newId(), amount: applied, method, kind: applied >= balance ? 'full' : kind, paidAt: new Date().toISOString(), by: session?.email, ...(txn.trim() ? { note: txn.trim() } : {}) };
     const next = Math.min(pricing.grandTotal, received + applied);
-    mutation.mutate({ reference: quote.reference, pricing: { ...pricing, payments: [...log, entry], advancePaid: true, advanceAmount: next, balanceDue: pricing.grandTotal - next }, log: paymentReceived(quote, entry, pricing.grandTotal - next) }, {
+    mutation.mutate({ reference: quote.reference, version: quote.version, pricing: { ...pricing, payments: [...log, entry], advancePaid: true, advanceAmount: next, balanceDue: pricing.grandTotal - next }, log: paymentReceived(quote, entry, pricing.grandTotal - next) }, {
       onSuccess: () => { setTxn(''); toast(next >= pricing.grandTotal ? `${inr(applied)} received. Bill is fully paid.` : `${inr(applied)} received. Balance ${inr(pricing.grandTotal - next)}.`); },
       onError: (e) => toast(e.message, 'error'),
     });
@@ -88,7 +88,7 @@ export function PaymentPanel({ quote }: { quote: Quote }) {
   const remove = async (p: QuotePayment) => {
     if (!(await confirm({ title: 'Cancel this payment?', text: `${inr(p.amount)} (${p.method.toUpperCase()}) will be taken off this bill. This is recorded in the activity log.`, confirmLabel: 'Cancel payment', danger: true }))) return;
     const next = Math.max(0, received - p.amount);
-    mutation.mutate({ reference: quote.reference, pricing: { ...pricing, payments: log.filter((x) => x.id !== p.id), advancePaid: next > 0, advanceAmount: next, balanceDue: pricing.grandTotal - next }, log: paymentRemoved(quote, p, pricing.grandTotal - next) }, {
+    mutation.mutate({ reference: quote.reference, version: quote.version, pricing: { ...pricing, payments: log.filter((x) => x.id !== p.id), advancePaid: next > 0, advanceAmount: next, balanceDue: pricing.grandTotal - next }, log: paymentRemoved(quote, p, pricing.grandTotal - next) }, {
       onSuccess: () => toast('Payment cancelled.', 'info'), onError: (e) => toast(e.message, 'error'),
     });
   };

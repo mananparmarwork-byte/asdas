@@ -3,8 +3,9 @@ import { cloneCatalog, DEFAULT_CATALOG } from './catalog';
 import { normalizeEventSlots, occupancyEntries } from './booking';
 import { computeTotals, lineTotal, quoteAdvance } from './pricing';
 import { newId } from './settings';
+import { makeSaasExt, unsupportedExt, type SaasExt } from './backendExt';
 import { localISODate } from './format';
-import { type ActivityDraft, type ActivityEntry, type CatalogCategory, type Quote, type QuoteInput, type QuotePricing, type QuoteService, type QuoteStatus, type Role, type Session, type StaffMember, type TimeRange, type BillingPeriod, type SubStatus, type Subscription, type TenantRow, type Plan, type Coupon, type CouponCheck, type PurchaseStatus, type NewPurchase, type PlatformDashboard, type SubRow, type TenantPayment } from './types';
+import { type ActivityDraft, type ActivityEntry, type CatalogCategory, type EnquiryInfo, type EnquiryInput, type Quote, type QuoteInput, type QuotePricing, type QuoteService, type QuoteStatus, type Role, type Session, type StaffMember, type TimeRange, type BillingPeriod, type SubStatus, type Subscription, type TenantRow, type Plan, type Coupon, type CouponCheck, type PurchaseStatus, type PlatformDashboard, type SubRow, type TenantPayment, type CollectionRow, type CollectedPayment, type FollowUp, type FollowUpAction, type ReminderResult } from './types';
 
 /**
  * Every screen talks to the database ONLY through this interface.
@@ -15,7 +16,7 @@ import { type ActivityDraft, type ActivityEntry, type CatalogCategory, type Quot
  */
 export type { Session };
 
-export interface Backend {
+export interface Backend extends SaasExt {
   mode: 'supabase' | 'api';
   getCatalog(): Promise<CatalogCategory[]>;
   saveCatalog(catalog: CatalogCategory[]): Promise<void>;
@@ -34,14 +35,10 @@ export interface Backend {
   /* ---- SaaS: signup, public page of a business, subscription, software-owner panel ---- */
   signUp(email: string, password: string): Promise<{ hasSession: boolean }>;
   createTenant(name: string, slug: string): Promise<string>;
-  /** Buy first (no account yet): starts the payment for this admin email and returns the payment page address. */
-  createPurchase(input: { email: string; period: BillingPeriod; coupon?: string; businessName?: string }): Promise<NewPurchase>;
   /** Has the payment arrived? `id` is the secret from the thank-you link; `email` is the fallback when the link was lost. */
   purchaseStatus(q: { id?: string; email?: string }): Promise<PurchaseStatus>;
   savePurchaseProfile(id: string, businessName: string): Promise<void>;
   getSubscription(): Promise<Subscription | null>;
-  startCheckout(period: BillingPeriod, coupon?: string): Promise<string>;
-  cancelAutopay(): Promise<void>;
   getPlans(): Promise<Plan[] | null>;
   checkCoupon(code: string, period: BillingPeriod | null): Promise<CouponCheck>;
   redeemCoupon(code: string): Promise<number>;
@@ -54,6 +51,15 @@ export interface Backend {
   platformGrantAccess(v: { tenantId: string; period: BillingPeriod | null; until: string; note: string; amountRupees: number }): Promise<void>;
   platformSetNote(tenantId: string, note: string): Promise<void>;
   platformTenantPayments(tenantId: string): Promise<TenantPayment[]>;
+  /* ---- Super admin -> Collections ---- */
+  platformCollections(): Promise<CollectionRow[]>;
+  platformCollected(fromISO: string | null, toISO: string | null): Promise<CollectedPayment[]>;
+  /** Records a payment you received and extends the plan. Returns the new end date. */
+  platformRecordCollection(v: { tenantId: string; period: string; amountRupees: number; paidOn: string; method: string; note: string }): Promise<string>;
+  platformLogFollowup(v: { tenantId: string; action: Exclude<FollowUpAction, 'collected'>; note: string; promiseDate: string | null }): Promise<void>;
+  platformFollowups(tenantId: string): Promise<FollowUp[]>;
+  platformSetPhone(tenantId: string, phone: string): Promise<void>;
+  platformSendReminders(tenantIds: string[], note: string): Promise<ReminderResult>;
   platformDeletePlan(period: BillingPeriod): Promise<void>;
   platformListCoupons(): Promise<Coupon[]>;
   platformSaveCoupon(c: Coupon): Promise<void>;
@@ -61,17 +67,26 @@ export interface Backend {
   platformSetSubscription(tenantId: string, status: SubStatus | null, extendDays: number): Promise<void>;
   listStaff(): Promise<StaffMember[]>;
   setStaffActive(id: string, active: boolean): Promise<void>;
-  createStaff(email: string, password: string): Promise<void>;
-  updateQuote(reference: string, input: QuoteInput): Promise<void>;
-  updatePricing(reference: string, pricing: QuotePricing): Promise<void>;
+  createStaff(email: string, password: string, branchId?: string): Promise<void>;
+  /** `status` is only passed when a draft is turned into a quotation (draft → new) in the same save. */
+  updateQuote(reference: string, input: QuoteInput, status?: QuoteStatus, expectedVersion?: number): Promise<void>;
+  /** Public (no sign-in): what the customer enquiry page shows for a business link. */
+  enquiryInfo(slug: string): Promise<EnquiryInfo>;
+  /** Public (no sign-in): a customer submits the enquiry form; it is saved as a new draft bill. */
+  submitEnquiry(slug: string, input: EnquiryInput): Promise<{ reference: string }>;
+  /** `expectedVersion` (when the database has it): the write is refused with a ConflictError if somebody changed the bill meanwhile. */
+  updatePricing(reference: string, pricing: QuotePricing, expectedVersion?: number): Promise<void>;
   setStatus(reference: string, status: QuoteStatus): Promise<void>;
   deleteQuote(reference: string): Promise<void>;
-  bookedTimes(): Promise<Record<string, TimeRange[]>>;
+  /** Booked times of ONE branch (an employee always gets their own branch; the owner passes the branch of the bill). */
+  bookedTimes(branchId?: string): Promise<Record<string, TimeRange[]>>;
   getSettings(key: string): Promise<unknown | null>;
   saveSettings(key: string, data: unknown): Promise<void>;
   getSession(): Promise<Session>;
   signIn(email: string, password: string): Promise<NonNullable<Session>>;
   signOut(): Promise<void>;
+  /** Saves the person's first name on their login, so it is shown every time they open the app. */
+  setFirstName?(name: string): Promise<void>;
   onAuthChange(cb: () => void): () => void;
 
   /* Optional extras (Supabase). The screens show the matching buttons only when a backend provides them. */
@@ -105,7 +120,7 @@ export class MfaRequiredError extends Error {
 type QuoteRow = {
   id: string; reference: string; customer_name: string; mobile: string; event_type: string; event_date: string;
   guests: number; customer_gst_number: string | null; hall: string; services: QuoteService[]; pricing: QuotePricing;
-  status: QuoteStatus; created_at: string;
+  status: QuoteStatus; created_at: string; branch_id?: string | null; version?: number | null;
 };
 
 function fromRow(row: QuoteRow): Quote {
@@ -115,7 +130,7 @@ function fromRow(row: QuoteRow): Quote {
     reference: row.reference,
     customer: {
       name: row.customer_name, mobile: row.mobile, eventType: row.event_type, eventDate: row.event_date, eventDates: dates,
-      eventSlots: normalizeEventSlots(row.pricing?.eventSlots), guests: row.guests, gstNumber: row.customer_gst_number ?? '', hall: row.hall,
+      eventSlots: normalizeEventSlots(row.pricing?.eventSlots), email: typeof (row.pricing as { customerEmail?: unknown })?.customerEmail === 'string' ? (row.pricing as { customerEmail?: string }).customerEmail : '', guests: row.guests, gstNumber: row.customer_gst_number ?? '', panNumber: typeof row.pricing?.customerPan === 'string' ? row.pricing.customerPan : '', hall: row.hall,
     },
     services: Array.isArray(row.services) ? row.services : [],
     pricing: {
@@ -125,6 +140,8 @@ function fromRow(row: QuoteRow): Quote {
     },
     status: row.status,
     createdAt: row.created_at,
+    branchId: row.branch_id ?? undefined,
+    ...(typeof row.version === 'number' ? { version: row.version } : {}),
   };
 }
 
@@ -138,25 +155,50 @@ const toRow = (input: QuoteInput) => ({
   customer_gst_number: input.customer.gstNumber ?? '',
   hall: input.customer.hall,
   services: input.services,
-  pricing: { ...input.pricing, eventDates: input.customer.eventDates ?? [input.customer.eventDate], eventSlots: input.customer.eventSlots ?? {} },
+  pricing: { ...input.pricing, eventDates: input.customer.eventDates ?? [input.customer.eventDate], eventSlots: input.customer.eventSlots ?? {}, customerEmail: input.customer.email ?? '', customerPan: input.customer.panNumber ?? '' },
 });
 
-type ActivityRow = { id: string; at: string; actor_email: string | null; actor_role: string | null; action: ActivityEntry['action']; reference: string | null; title: string; detail: string | null; data: ActivityEntry['data'] | null };
+type ActivityRow = { branch_id?: string | null; id: string; at: string; actor_email: string | null; actor_role: string | null; action: ActivityEntry['action']; reference: string | null; title: string; detail: string | null; data: ActivityEntry['data'] | null };
 const fromActivityRow = (r: ActivityRow): ActivityEntry => ({
   id: r.id, at: r.at, actorEmail: r.actor_email ?? '', actorRole: (r.actor_role as ActivityEntry['actorRole']) ?? 'system', action: r.action,
-  reference: r.reference ?? '', title: r.title, detail: r.detail ?? '', data: r.data ?? {},
+  reference: r.reference ?? '', title: r.title, detail: r.detail ?? '', data: r.data ?? {}, branchId: r.branch_id ?? undefined,
 });
 
 const NOT_ALLOWED = 'The database did not allow this change. If your free trial or subscription has ended, renew it in Billing; otherwise run the latest SQL files.';
 
-type Ctx = { role: Role | 'none'; tenantId?: string; tenantName?: string; slug?: string; platform?: boolean; problem: string };
+/** Thrown when somebody else changed the same bill a moment before this save. Nothing was overwritten. */
+export class ConflictError extends Error {
+  constructor() { super('Someone else just changed this bill. The latest version is now on your screen — please check it and try again.'); this.name = 'ConflictError'; }
+}
+
+/**
+ * Updates one bill. With `expectedVersion` the update only applies if the bill is still at that version (compare-and-swap),
+ * so two people saving at the same moment can never silently overwrite each other (for example, two payments).
+ * Without it (older database, or no version known) it behaves exactly as before.
+ */
+async function guardedUpdate(client: SupabaseClient, reference: string, fields: Record<string, unknown>, expectedVersion?: number): Promise<void> {
+  let q = client.from('quotes').update(fields).eq('reference', reference);
+  if (typeof expectedVersion === 'number') q = q.eq('version', expectedVersion);
+  const { data, error } = await q.select('reference');
+  if (error) throw error;
+  if (!data || data.length === 0) {
+    if (typeof expectedVersion === 'number') {
+      // Is the bill still there and readable? Then it was changed by someone else; otherwise it is the usual "not allowed".
+      const still = await client.from('quotes').select('version').eq('reference', reference).maybeSingle();
+      if (still.data && typeof (still.data as { version?: number }).version === 'number' && (still.data as { version: number }).version !== expectedVersion) throw new ConflictError();
+    }
+    throw new Error(NOT_ALLOWED);
+  }
+}
+
+type Ctx = { role: Role | 'none'; tenantId?: string; tenantName?: string; slug?: string; platform?: boolean; viewing?: boolean; problem: string };
 
 /** Asks the database who is signed in and which business they belong to. Falls back to the members table if my_context() cannot be called. */
 async function lookupContext(client: SupabaseClient): Promise<Ctx> {
   const { data, error } = await client.rpc('my_context');
   if (!error && data && typeof data === 'object') {
-    const d = data as { role: string; tenantId?: string; tenantName?: string; slug?: string; platform?: boolean };
-    return { role: d.role === 'admin' || d.role === 'staff' ? d.role : 'none', tenantId: d.tenantId, tenantName: d.tenantName, slug: d.slug, platform: d.platform, problem: '' };
+    const d = data as { role: string; tenantId?: string; tenantName?: string; slug?: string; platform?: boolean; viewing?: boolean };
+    return { role: d.role === 'admin' || d.role === 'staff' ? d.role : 'none', tenantId: d.tenantId, tenantName: d.tenantName, slug: d.slug, platform: d.platform, viewing: Boolean(d.viewing), problem: '' };
   }
   const { data: u } = await client.auth.getUser();
   const id = u.user?.id;
@@ -194,8 +236,15 @@ async function callStaffFn(client: SupabaseClient, body: Record<string, unknown>
   if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) throw new Error(String((data as { error: string }).error));
 }
 
+const cleanFirstName = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 30) : '');
+async function readFirstName(client: SupabaseClient): Promise<string> {
+  try { const { data } = await client.auth.getUser(); return cleanFirstName(data.user?.user_metadata?.first_name); } catch { return ''; }
+}
+
 /** Last step of every sign-in: ask the database who this person is, and refuse people with no business / no role. */
 async function finishSignIn(client: SupabaseClient, email: string): Promise<NonNullable<Session>> {
+  // a fresh sign-in always starts in the person's OWN workspace (never inside a client view left open earlier)
+  try { await client.rpc('platform_view_end'); } catch { /* not installed yet, or not the super admin */ }
   let c = await lookupContext(client);
   // Paid on the website first? Create the admin's business now (or reconnect the old one when the same email renews).
   const claimed = await autoClaim(client, c);
@@ -210,19 +259,28 @@ async function finishSignIn(client: SupabaseClient, email: string): Promise<NonN
     await client.auth.signOut();
     if (c.problem) throw new Error(`Signed in, but the database could not confirm your account: ${c.problem}. Run the latest SQL files.`);
     if (/confirm your email/i.test(claimed.claimError)) throw new Error(claimed.claimError);
-    throw new Error('This login has no business yet, or it was switched off. If you paid, sign in with the email you paid with. Employees: ask your owner. New here? Choose a plan first.');
+    throw new Error('This login has no business yet, or it was switched off. Eventora accounts are created by the Eventora team: contact us to get access. Employees: ask your owner.');
   }
-  return { email, role: c.role, tenantId: c.tenantId, tenantName: c.tenantName, slug: c.slug, platform: c.platform };
+  return { email, role: c.role, firstName: await readFirstName(client), tenantId: c.tenantId, tenantName: c.tenantName, slug: c.slug, platform: c.platform, viewing: Boolean(c.viewing) };
 }
 
 async function fnError(error: unknown): Promise<Error> {
   let msg = error instanceof Error ? error.message : 'Something went wrong.';
-  try { const j = await (error as { context?: Response }).context?.json(); if (j?.error) msg = String(j.error); } catch { /* keep message */ }
+  const res = (error as { context?: Response }).context;
+  try {
+    const j = await res?.clone().json();
+    // our functions reply { error }, Supabase itself replies { message } (e.g. "Invalid JWT", "Requested function was not found")
+    if (j?.error) msg = String(j.error);
+    else if (j?.message) msg = `${j.message} (status ${res?.status})`;
+  } catch {
+    try { const t = await res?.text(); if (t) msg = `${t.slice(0, 200)} (status ${res?.status})`; } catch { /* keep message */ }
+  }
   return new Error(msg);
 }
 
 function makeSupabaseBackend(client: SupabaseClient): Backend {
   return {
+    ...makeSaasExt(client),
     mode: 'supabase',
     async getCatalog() {
       const { data, error } = await client.rpc('get_catalog');
@@ -247,7 +305,7 @@ function makeSupabaseBackend(client: SupabaseClient): Backend {
       // Bills are created by a database function so the number is handed out safely (see supabase/setup.sql).
       const { reference: _r, ...row } = toRow(input);
       void _r;
-      const { data, error } = await client.rpc('create_quote', { p: row, p_reference: overrideRef?.trim() || null });
+      const { data, error } = await client.rpc('create_quote', { p: { ...row, branch_id: input.branchId ?? null }, p_reference: overrideRef?.trim() || null });
       if (error) throw new Error(error.code === '23505' ? 'This bill number already exists. Use a different bill number.' : error.message);
       return { ...input, reference: String(data), id: newId(), createdAt: new Date().toISOString(), status: 'new' };
     },
@@ -275,16 +333,16 @@ function makeSupabaseBackend(client: SupabaseClient): Backend {
     },
     canCreateStaff: true,
     async listStaff() {
-      const { data, error } = await client.from('members').select('user_id,email,active').eq('role', 'staff').order('email');
+      const { data, error } = await client.from('members').select('user_id,email,active,branch_id').eq('role', 'staff').order('email');
       if (error) throw error;
-      return (data as { user_id: string; email: string; active: boolean }[]).map((r) => ({ id: r.user_id, email: r.email, active: r.active }));
+      return (data as { user_id: string; email: string; active: boolean; branch_id?: string | null }[]).map((r) => ({ id: r.user_id, email: r.email, active: r.active, branchId: r.branch_id }));
     },
     async setStaffActive(id, active) {
       const { data, error } = await client.from('members').update({ active }).eq('user_id', id).select('user_id');
       if (error) throw error;
       if (!data || data.length === 0) throw new Error(NOT_ALLOWED);
     },
-    async createStaff(email, password) { await callStaffFn(client, { action: 'create', email, password }); },
+    async createStaff(email, password, branchId) { await callStaffFn(client, { action: 'create', email, password, branchId }); },
     async deleteStaff(id) { await callStaffFn(client, { action: 'delete', id }); },
     async resetStaffPassword(id, password) { await callStaffFn(client, { action: 'resetPassword', id, password }); },
     async signUp(email, password) {
@@ -297,14 +355,6 @@ function makeSupabaseBackend(client: SupabaseClient): Backend {
       if (error) throw new Error(error.message);
       clearPending();
       return String(data);
-    },
-    async createPurchase({ email, period, coupon, businessName }) {
-      const { data, error } = await client.functions.invoke('create-purchase', { body: { email, period, coupon: coupon?.trim() || null, businessName: businessName?.trim() || null } });
-      if (error) throw await fnError(error);
-      const d = data as { purchaseId?: string; url?: string; amountPaise?: number; error?: string } | null;
-      if (d?.error) throw new Error(d.error);
-      if (!d?.purchaseId || !d.url) throw new Error('Could not start the payment.');
-      return { purchaseId: d.purchaseId, url: d.url, amount: (d.amountPaise ?? 0) / 100 };
     },
     async purchaseStatus({ id, email }) {
       const { data, error } = await client.rpc('purchase_status', { p_id: id ?? null, p_email: email ?? null });
@@ -319,10 +369,6 @@ function makeSupabaseBackend(client: SupabaseClient): Backend {
     async getSubscription() {
       const { data, error } = await client.rpc('get_subscription');
       return error || !data ? null : (data as Subscription);
-    },
-    async cancelAutopay() {
-      const { error } = await client.functions.invoke('manage-subscription', { body: { action: 'cancel' } });
-      if (error) throw await fnError(error);
     },
     async getPlans() {
       const { data, error } = await client.rpc('get_plans');
@@ -385,6 +431,41 @@ function makeSupabaseBackend(client: SupabaseClient): Backend {
       const { error } = await client.rpc('platform_upsert_plan', { p_key: p.period, p_name: p.name, p_months: p.months, p_price_paise: Math.round(p.price * 100), p_description: p.description, p_features: p.features, p_popular: p.popular, p_active: p.active, p_sort: p.sort });
       if (error) throw new Error(/platform_upsert_plan/.test(error.message) && /function|schema cache/i.test(error.message) ? 'Run supabase/14-custom-plans.sql in the Supabase SQL Editor first, then try again.' : error.message);
     },
+    async platformCollections() {
+      const { data, error } = await client.rpc('platform_collections');
+      if (error) throw new Error(/platform_collections/.test(error.message) && /function|schema cache/i.test(error.message) ? 'Run supabase/19-collections.sql in the Supabase SQL Editor first, then refresh.' : error.message);
+      return (data ?? []) as CollectionRow[];
+    },
+    async platformCollected(fromISO, toISO) {
+      const { data, error } = await client.rpc('platform_collected_payments', { p_from: fromISO, p_to: toISO });
+      if (error) throw new Error(/platform_collected_payments/.test(error.message) && /function|schema cache/i.test(error.message) ? 'Run supabase/19-collections.sql in the Supabase SQL Editor first, then refresh.' : error.message);
+      return (data ?? []) as CollectedPayment[];
+    },
+    async platformRecordCollection(v) {
+      const { data, error } = await client.rpc('platform_record_collection', { p_tenant: v.tenantId, p_period: v.period, p_amount_paise: Math.round(v.amountRupees * 100), p_paid_on: v.paidOn, p_method: v.method, p_note: v.note });
+      if (error) throw new Error(error.message);
+      return String(data);
+    },
+    async platformLogFollowup(v) {
+      const { error } = await client.rpc('platform_log_followup', { p_tenant: v.tenantId, p_action: v.action, p_note: v.note, p_promise: v.promiseDate });
+      if (error) throw new Error(error.message);
+    },
+    async platformFollowups(tenantId) {
+      const { data, error } = await client.rpc('platform_followups', { p_tenant: tenantId });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as FollowUp[];
+    },
+    async platformSetPhone(tenantId, phone) {
+      const { error } = await client.rpc('platform_set_phone', { p_tenant: tenantId, p_phone: phone });
+      if (error) throw new Error(error.message);
+    },
+    async platformSendReminders(tenantIds, note) {
+      const { data, error } = await client.functions.invoke('send-payment-reminder', { body: { tenantIds, note } });
+      if (error) throw await fnError(error);
+      const d = data as (ReminderResult & { error?: string }) | null;
+      if (d?.error) throw new Error(d.error);
+      return { sent: d?.sent ?? 0, failed: d?.failed ?? 0, skipped: d?.skipped ?? [], errors: d?.errors ?? [] };
+    },
     async platformDeletePlan(period) {
       const { error } = await client.rpc('platform_delete_plan', { p_key: period });
       if (error) throw new Error(error.message);
@@ -398,13 +479,6 @@ function makeSupabaseBackend(client: SupabaseClient): Backend {
       const { error } = await client.rpc('platform_save_coupon', { p_code: c.code, p_kind: c.kind, p_value: c.kind === 'amount' ? Math.round(c.value * 100) : Math.round(c.value), p_periods: c.periods && c.periods.length ? c.periods : null, p_max_uses: c.maxUses, p_valid_until: c.validUntil, p_active: c.active, p_note: c.note });
       if (error) throw new Error(error.message);
     },
-    async startCheckout(period, coupon) {
-      const { data, error } = await client.functions.invoke('create-checkout', { body: { period, coupon: coupon?.trim() || null } });
-      if (error) throw await fnError(error);
-      const url = (data as { url?: string } | null)?.url;
-      if (!url) throw new Error('Could not start the payment.');
-      return url;
-    },
     async listTenants() {
       const { data, error } = await client.rpc('platform_list_tenants');
       if (error) throw new Error(error.message);
@@ -414,29 +488,34 @@ function makeSupabaseBackend(client: SupabaseClient): Backend {
       const { error } = await client.rpc('platform_set_subscription', { p_tenant: tenantId, p_status: status, p_extend_days: extendDays });
       if (error) throw new Error(error.message);
     },
-    async updateQuote(reference, input) {
+    async updateQuote(reference, input, status, expectedVersion) {
       const { reference: _ref, ...fields } = toRow(input);
       void _ref;
-      const { data, error } = await client.from('quotes').update(fields).eq('reference', reference).select('reference');
-      if (error) throw error;
-      if (!data || data.length === 0) throw new Error(NOT_ALLOWED);
+      await guardedUpdate(client, reference, status ? { ...fields, status } : fields, expectedVersion);
     },
-    async updatePricing(reference, pricing) {
-      const { data, error } = await client.from('quotes').update({ pricing }).eq('reference', reference).select('reference');
-      if (error) throw error;
-      if (!data || data.length === 0) throw new Error(NOT_ALLOWED);
+    async updatePricing(reference, pricing, expectedVersion) {
+      await guardedUpdate(client, reference, { pricing }, expectedVersion);
     },
     async setStatus(reference, status) {
-      const { data, error } = await client.from('quotes').update({ status }).eq('reference', reference).select('reference');
-      if (error) throw error;
-      if (!data || data.length === 0) throw new Error(NOT_ALLOWED);
+      await guardedUpdate(client, reference, { status });
     },
     async deleteQuote(reference) {
       const { error } = await client.from('quotes').delete().eq('reference', reference);
       if (error) throw error;
     },
-    async bookedTimes() {
-      const { data, error } = await client.rpc('booked_times');
+    async enquiryInfo(slug) {
+      const { data, error } = await client.rpc('enquiry_info', { p_slug: slug });
+      if (error) throw new Error(/enquiry_info/.test(error.message) ? 'The enquiry link is not switched on yet. Run supabase/23-enquiry-link-drafts.sql once.' : error.message);
+      const d = (data ?? {}) as Partial<EnquiryInfo>;
+      return { found: Boolean(d.found), name: d.name ?? '', phone: d.phone ?? '', logo: typeof d.logo === 'string' && d.logo.startsWith('data:image/') ? d.logo : '', open: d.open !== false, branches: Array.isArray(d.branches) ? d.branches : [] };
+    },
+    async submitEnquiry(slug, input) {
+      const { data, error } = await client.rpc('submit_enquiry', { p_slug: slug, p: input });
+      if (error) throw new Error(error.message);
+      return { reference: String((data as { reference?: string } | null)?.reference ?? '') };
+    },
+    async bookedTimes(branchId) {
+      const { data, error } = await client.rpc('booked_times', { p_branch: branchId ?? null });
       if (error) throw error;
       const map: Record<string, TimeRange[]> = {};
       ((data ?? []) as { booked_date: string; start_time: string; end_time: string }[]).forEach((r) => {
@@ -459,7 +538,7 @@ function makeSupabaseBackend(client: SupabaseClient): Backend {
       const email = data.session?.user?.email;
       if (!email) return null;
       const c = (await autoClaim(client, await lookupContext(client))).ctx;
-      return c.role === 'admin' || c.role === 'staff' ? { email, role: c.role, tenantId: c.tenantId, tenantName: c.tenantName, slug: c.slug, platform: c.platform } : null;
+      return c.role === 'admin' || c.role === 'staff' ? { email, role: c.role, firstName: cleanFirstName(data.session?.user?.user_metadata?.first_name), tenantId: c.tenantId, tenantName: c.tenantName, slug: c.slug, platform: c.platform, viewing: Boolean(c.viewing) } : null;
     },
     async signIn(email, password) {
       const { data, error } = await client.auth.signInWithPassword({ email, password });
@@ -478,6 +557,10 @@ function makeSupabaseBackend(client: SupabaseClient): Backend {
       if (error) throw new Error('That code is not correct or has expired. Try the newest code.');
       const { data } = await client.auth.getUser();
       return finishSignIn(client, data.user?.email ?? '');
+    },
+    async setFirstName(name) {
+      const { error } = await client.auth.updateUser({ data: { first_name: cleanFirstName(name) } });
+      if (error) throw new Error(error.message);
     },
     async changePassword(newPassword) {
       const { error } = await client.auth.updateUser({ password: newPassword });
@@ -512,6 +595,7 @@ function makeSupabaseBackend(client: SupabaseClient): Backend {
       },
     },
     async signOut() {
+      try { await client.rpc('platform_view_end'); } catch { /* ignore */ }
       const { error } = await client.auth.signOut();
       if (error) throw error;
     },
@@ -588,6 +672,7 @@ function makeHttpBackend(apiUrl: string): Backend {
   }
 
   return {
+    ...unsupportedExt,
     mode: 'api',
     async getCatalog() { const r = await call<{ categories: CatalogCategory[] | null }>('catalog.get'); return r.categories && r.categories.length ? r.categories : cloneCatalog(); },
     async saveCatalog(catalog) { await call('catalog.save', { categories: catalog }); },
@@ -602,12 +687,9 @@ function makeHttpBackend(apiUrl: string): Backend {
     canCreateStaff: true,
     async signUp() { throw new Error('Signup needs the Supabase version of Eventora.'); },
     async createTenant() { throw new Error('Multiple businesses need the Supabase version of Eventora.'); },
-    async createPurchase() { throw new Error('Buying a plan needs the Supabase version of Eventora.'); },
     async purchaseStatus() { return { found: false }; },
     async savePurchaseProfile() { /* not available on Hostinger */ },
     async getSubscription() { return null; },
-    async startCheckout() { throw new Error('Subscriptions need the Supabase version of Eventora.'); },
-    async cancelAutopay() { throw new Error('Not available on Hostinger.'); },
     async getPlans() { return null; },
     async checkCoupon() { return { ok: false, error: 'Not available on Hostinger.' }; },
     async redeemCoupon() { throw new Error('Not available on Hostinger.'); },
@@ -621,6 +703,13 @@ function makeHttpBackend(apiUrl: string): Backend {
     async platformSetNote() { throw new Error('Not available on Hostinger.'); },
     async platformTenantPayments() { throw new Error('Not available on Hostinger.'); },
     async platformDeletePlan() { throw new Error('Not available on Hostinger.'); },
+    async platformCollections() { throw new Error('Not available on Hostinger.'); },
+    async platformCollected() { throw new Error('Not available on Hostinger.'); },
+    async platformRecordCollection() { throw new Error('Not available on Hostinger.'); },
+    async platformLogFollowup() { throw new Error('Not available on Hostinger.'); },
+    async platformFollowups() { throw new Error('Not available on Hostinger.'); },
+    async platformSetPhone() { throw new Error('Not available on Hostinger.'); },
+    async platformSendReminders() { throw new Error('Not available on Hostinger.'); },
     async platformListCoupons() { return []; },
     async platformSaveCoupon() { throw new Error('Not available on Hostinger.'); },
     async listTenants() { return []; },
@@ -628,7 +717,9 @@ function makeHttpBackend(apiUrl: string): Backend {
     async listStaff() { return call<StaffMember[]>('staff.list'); },
     async setStaffActive(id, active) { await call('staff.setActive', { id, active }); },
     async createStaff(email, password) { await call('staff.create', { email, password }); },
-    async updateQuote(reference, input) { await call('quotes.update', { reference, input }); },
+    async updateQuote(reference, input, status) { await call('quotes.update', { reference, input, ...(status ? { status } : {}) }); },
+    async enquiryInfo() { throw new Error('The customer enquiry link needs the Supabase version of Eventora.'); },
+    async submitEnquiry() { throw new Error('The customer enquiry link needs the Supabase version of Eventora.'); },
     async updatePricing(reference, pricing) { await call('quotes.pricing', { reference, pricing }); },
     async setStatus(reference, status) { await call('quotes.status', { reference, status }); },
     async deleteQuote(reference) { await call('quotes.delete', { reference }); },
@@ -637,17 +728,20 @@ function makeHttpBackend(apiUrl: string): Backend {
     async saveSettings(key, data) { await call('settings.save', { key, data }); },
     async getSession() {
       if (!readToken()) return null;
-      try { const r = await call<{ email: string | null; role?: Role }>('auth.me'); return r.email ? { email: r.email, role: r.role ?? 'admin' } : null; } catch { return null; }
+      try { const r = await call<{ email: string | null; role?: Role }>('auth.me'); return r.email ? { email: r.email, role: r.role ?? 'admin', firstName: readLocalName(r.email) } : null; } catch { return null; }
     },
     async signIn(email, password) {
       const r = await call<{ token: string; email: string; role?: Role }>('auth.login', { email, password });
       writeToken(r.token); notify();
-      return { email: r.email, role: r.role ?? 'admin' };
+      return { email: r.email, role: r.role ?? 'admin', firstName: readLocalName(r.email) };
     },
+    async setFirstName(name) { try { const me = await call<{ email: string | null }>('auth.me'); if (me.email) window.localStorage.setItem(`eventora-first-name:${me.email.toLowerCase()}`, cleanFirstName(name)); } catch { /* ignore */ } notify(); },
     async signOut() { try { await call('auth.logout'); } catch { /* token may already be invalid */ } writeToken(''); notify(); },
     onAuthChange(cb) { listeners.add(cb); return () => { listeners.delete(cb); }; },
   };
 }
+
+const readLocalName = (email: string) => { try { return cleanFirstName(window.localStorage.getItem(`eventora-first-name:${email.toLowerCase()}`)); } catch { return ''; } };
 
 function normalizeQuote(q: Quote): Quote {
   const dates = q.customer.eventDates && q.customer.eventDates.length ? q.customer.eventDates : [q.customer.eventDate];
@@ -665,11 +759,14 @@ const apiUrl = String(import.meta.env.VITE_API_URL ?? '').trim();
 export const isBackendConfigured = Boolean(apiUrl || isSupabaseConfigured);
 
 let instance: Backend | null = null;
+let sbClient: SupabaseClient | null = null;
+/** The Supabase client (null on the Hostinger version). Used by the backup / client-view tools. */
+export function getSupabaseClient(): SupabaseClient | null { getBackend(); return sbClient; }
 export function getBackend(): Backend {
   // Priority: Hostinger API (VITE_API_URL) → Supabase. The app shows a setup screen if neither is set.
   if (!instance) {
     if (apiUrl) instance = makeHttpBackend(apiUrl);
-    else if (isSupabaseConfigured) instance = makeSupabaseBackend(createClient(url, key));
+    else if (isSupabaseConfigured) { sbClient = createClient(url, key); instance = makeSupabaseBackend(sbClient); }
     else throw new Error('No database is connected. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
   }
   return instance;

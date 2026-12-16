@@ -1,31 +1,53 @@
 import { useEffect, useState } from 'react';
-import { Building2, Database, FileClock, FileText, Hash, Loader2, Save, Users, Wallet } from 'lucide-react';
+import { Building2, CreditCard, Database, DatabaseBackup, Eye, FileClock, Globe, Hash, Loader2, Save, UserCircle, Users, Wallet } from 'lucide-react';
 import { ActivityTab, BillingTab, TeamTab } from './SettingsExtra';
+import { BackupPanel } from './BackupPanel';
+import { EnquiryLinkTab } from './EnquiryLinkTab';
+import { BillingPage } from './BillingPage';
+import { AccountPage } from './AccountPage';
+import { useBackupStatus } from '@/lib/dataTools';
 import { Badge, Button, Card, CardHeader, Field, Input, Switch, Textarea, useUi } from '@/components/ui';
-import { backendMode, useBusiness, usePayment, useSaveSettings } from '@/lib/api';
+import { backendMode, useBusiness, usePayment, useSaveSettings, useSubscription } from '@/lib/api';
 import { sampleQuote } from '@/lib/backend';
 import { isValidGstin, isValidIfsc, isValidUpiId } from '@/lib/settings';
 import type { BusinessProfile, PaymentSettings } from '@/lib/types';
-import { buildBillBlob, openBlob } from '@/pdf/generate';
+import { buildBillBlob } from '@/pdf/generate';
+import { usePdfPreview } from '@/components/PdfPreview';
 import { cn } from '@/lib/format';
 
-type Tab = 'business' | 'payment' | 'billing' | 'team' | 'activity' | 'system';
-const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
-  { id: 'business', label: 'Business & bills', icon: <Building2 size={16} /> },
-  { id: 'payment', label: 'Payments', icon: <Wallet size={16} /> },
-  { id: 'billing', label: 'Bill numbers', icon: <Hash size={16} /> },
-  { id: 'team', label: 'Team', icon: <Users size={16} /> },
-  { id: 'activity', label: 'Activity', icon: <FileClock size={16} /> },
-  { id: 'system', label: 'System', icon: <Database size={16} /> },
+export type Tab = 'business' | 'payment' | 'enquiry' | 'billing' | 'team' | 'activity' | 'backup' | 'system' | 'subscription' | 'account';
+const GROUPS: { name: string; tabs: { id: Tab; label: string; icon: React.ReactNode }[] }[] = [
+  { name: 'Business', tabs: [
+    { id: 'business', label: 'Business & bills', icon: <Building2 size={17} /> },
+    { id: 'payment', label: 'Payments', icon: <Wallet size={17} /> },
+    { id: 'enquiry', label: 'Enquiry link', icon: <Globe size={17} /> },
+    { id: 'billing', label: 'Bill numbers', icon: <Hash size={17} /> },
+  ] },
+  { name: 'Team & data', tabs: [
+    { id: 'team', label: 'Team', icon: <Users size={17} /> },
+    { id: 'activity', label: 'Activity', icon: <FileClock size={17} /> },
+    { id: 'backup', label: 'Backup & restore', icon: <DatabaseBackup size={17} /> },
+    { id: 'system', label: 'System', icon: <Database size={17} /> },
+  ] },
+  { name: 'Account', tabs: [
+    { id: 'subscription', label: 'Subscription', icon: <CreditCard size={17} /> },
+    { id: 'account', label: 'My account', icon: <UserCircle size={17} /> },
+  ] },
 ];
 
-export function SettingsPage() {
+export function SettingsPage({ initialTab = 'business' }: { initialTab?: Tab }) {
   const { toast, confirm } = useUi();
   const { business, isLoading: bl } = useBusiness();
   const { payment, isLoading: pl } = usePayment();
   const saveBusiness = useSaveSettings('business');
   const savePayment = useSaveSettings('payment');
-  const [tab, setTab] = useState<Tab>('business');
+  const [tab, setTab] = useState<Tab>(initialTab);
+  // when the plan has ended only Subscription and My account stay open
+  const { sub } = useSubscription();
+  const locked = Boolean(sub && !sub.writable);
+  // the Backup & restore tab only exists when the Eventora team switched it on for this business
+  const { status: backup } = useBackupStatus(true);
+  const showBackup = backup.enabled || backup.viewing;
   const [b, setB] = useState<BusinessProfile>(business);
   const [p, setP] = useState<PaymentSettings>(payment);
   const [previewing, setPreviewing] = useState(false);
@@ -59,26 +81,41 @@ export function SettingsPage() {
     if (p.ifsc && !isValidIfsc(p.ifsc)) { toast('IFSC should look like HDFC0001234.', 'error'); return; }
     savePayment.mutate(p, { onSuccess: () => toast('Payment details saved.'), onError: (e) => toast(e.message, 'error') });
   };
-  const preview = async () => {
-    setPreviewing(true);
-    try { openBlob(await buildBillBlob({ ...sampleQuote(), customer: { ...sampleQuote().customer, hall: b.name } }, b, p, 'quotation')); }
-    catch (e) { toast(e instanceof Error ? e.message : 'Could not create the preview.', 'error'); }
-    finally { setPreviewing(false); }
-  };
+  const { preview: openPreview, element: previewElement } = usePdfPreview();
+  const preview = () => openPreview({ title: 'Sample quotation', eyebrow: 'Preview', filename: 'sample-quotation.pdf', build: () => buildBillBlob({ ...sampleQuote(), customer: { ...sampleQuote().customer, hall: b.name } }, b, p, 'quotation') });
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => <button key={t.id} type="button" onClick={() => setTab(t.id)} className={cn('flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors', tab === t.id ? 'bg-gold text-text-on-gold' : 'bg-surface text-text-secondary hover:text-text')}>{t.icon}{t.label}</button>)}
-      </div>
+      {previewElement}
+      <div className="grid gap-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start">
+        <nav aria-label="Settings sections" className="lg:sticky lg:top-24">
+          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-col lg:gap-5 lg:overflow-visible lg:rounded-2xl lg:border lg:border-border lg:bg-surface lg:p-3 lg:pb-3">
+            {GROUPS.map((g) => {
+              const tabs = g.tabs.filter((t) => (t.id !== 'backup' || showBackup) && (!locked || t.id === 'subscription' || t.id === 'account'));
+              if (tabs.length === 0) return null;
+              return (
+                <div key={g.name} className="flex gap-1.5 lg:block lg:space-y-1">
+                  <p className="hidden px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-text-disabled lg:block">{g.name}</p>
+                  {tabs.map((t) => (
+                    <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}
+                      className={cn('flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors lg:w-full', tab === t.id ? 'bg-gold text-text-on-gold shadow-sm' : 'border border-border bg-surface text-text-secondary hover:bg-surface-hover hover:text-text lg:border-transparent lg:bg-transparent')}>
+                      {t.icon}{t.label}
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </nav>
 
+        <div className="min-w-0 space-y-6">
       {tab === 'business' && (
-        <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+        <div className="grid gap-6 2xl:grid-cols-[1fr_320px]">
           <Card>
             <CardHeader title="Business profile" subtitle="Printed in the header of every quotation and invoice" />
             <div className="grid gap-4 p-5 sm:grid-cols-2">
               <div className="sm:col-span-2 flex items-center gap-4 rounded-xl border border-border bg-input/50 p-4">
-                <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand">{b.logo ? <img src={b.logo} alt="Logo" className="size-full object-contain" /> : <span className="text-xs text-text-disabled">No logo</span>}</span>
+                <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-surface-hover">{b.logo ? <img src={b.logo} alt="Logo" className="size-full object-contain" /> : <span className="text-xs text-text-disabled">No logo</span>}</span>
                 <div className="min-w-0 flex-1"><p className="text-sm font-medium text-text">Business logo</p><p className="text-xs text-text-secondary">PNG or JPG, printed in the bill header. Resized automatically.</p></div>
                 <label className="cursor-pointer rounded-xl border border-border px-3.5 py-2 text-sm font-medium text-text hover:bg-surface-hover">Upload<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickLogo(f); e.target.value = ''; }} /></label>
                 {b.logo && <Button variant="ghost" size="sm" onClick={() => bs('logo', undefined)}>Remove</Button>}
@@ -101,7 +138,7 @@ export function SettingsPage() {
             <CardHeader title="Preview" subtitle="See how your bill looks" />
             <div className="space-y-3 p-5 text-sm text-text-secondary">
               <p>Opens a sample quotation using the details on the left (even before you save).</p>
-              <Button variant="outline" className="w-full" onClick={preview} disabled={previewing}>{previewing ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Preview sample PDF</Button>
+              <Button variant="outline" className="w-full" onClick={preview} disabled={previewing}>{previewing ? <Loader2 size={15} className="animate-spin" /> : <Eye size={15} />} Preview sample PDF</Button>
             </div>
           </Card>
         </div>
@@ -124,9 +161,13 @@ export function SettingsPage() {
         </Card>
       )}
 
+      {tab === 'enquiry' && <EnquiryLinkTab />}
       {tab === 'billing' && <BillingTab />}
       {tab === 'team' && <TeamTab />}
       {tab === 'activity' && <ActivityTab />}
+      {tab === 'backup' && showBackup && <BackupPanel viewing={backup.viewing} />}
+      {tab === 'subscription' && <BillingPage />}
+      {tab === 'account' && <AccountPage />}
 
       {tab === 'system' && (
         <Card className="max-w-3xl">
@@ -136,6 +177,8 @@ export function SettingsPage() {
           </div>
         </Card>
       )}
+        </div>
+      </div>
     </div>
   );
 }

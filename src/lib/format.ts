@@ -28,6 +28,13 @@ export function fmtDate(iso: string, opts: Intl.DateTimeFormatOptions = { day: '
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-IN', opts);
 }
 
+/** Clock time of a timestamp, e.g. "03:45 PM" (used for "Time Issued" on bills). */
+export function fmtTime(iso: string) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
+}
+
 export function fmtDateTime(iso: string) {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });

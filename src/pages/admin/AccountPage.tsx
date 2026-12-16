@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { KeyRound, Loader2, LogOut, ShieldCheck, Smartphone } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, Field, Input, useUi } from '@/components/ui';
-import { accountApi, signOut, useSession } from '@/lib/api';
+import { accountApi, saveFirstName, signOut, useSession } from '@/lib/api';
+import { firstNameProblem, tidyFirstName } from '@/components/Shell';
 
 /** Same rule the server enforces for employee passwords. */
 export function passwordProblem(pw: string): string {
@@ -16,6 +17,17 @@ export function AccountPage() {
   const { toast, confirm } = useUi();
   const [, navigate] = useLocation();
   const api = accountApi();
+
+  const [name, setName] = useState(session?.firstName ?? '');
+  const [nameBusy, setNameBusy] = useState(false);
+  useEffect(() => { if (session?.firstName) setName(session.firstName); }, [session?.firstName]);
+  const nameErr = name.trim() && name.trim() !== session?.firstName ? firstNameProblem(name) : '';
+  const changeName = async () => {
+    setNameBusy(true);
+    try { await saveFirstName(tidyFirstName(name)); toast('Your name was updated.'); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Could not save your name.', 'error'); }
+    finally { setNameBusy(false); }
+  };
 
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
@@ -72,6 +84,13 @@ export function AccountPage() {
 
   return (
     <div className="grid max-w-5xl gap-6 lg:grid-cols-2">
+      <Card className="lg:col-span-2">
+        <CardHeader title="Your name" subtitle="Shown in the greeting and the menus" />
+        <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-end">
+          <Field label="First name" error={nameErr} className="sm:max-w-xs sm:flex-1"><Input value={name} maxLength={30} autoComplete="given-name" onChange={(e) => setName(e.target.value)} /></Field>
+          <Button variant="gold" onClick={() => void changeName()} disabled={nameBusy || !name.trim() || Boolean(nameErr) || name.trim() === session?.firstName}>{nameBusy ? <Loader2 size={15} className="animate-spin" /> : null} Save name</Button>
+        </div>
+      </Card>
       <Card>
         <CardHeader title="Change password" subtitle={session?.email} />
         {api.changePassword ? (

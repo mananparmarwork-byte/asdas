@@ -40,6 +40,10 @@ export type QuoteCustomer = {
   eventSlots?: EventSlots;
   guests: number;
   gstNumber?: string;
+  /** optional PAN of the customer (10 characters, e.g. ABCDE1234F), printed on the bill like the GSTIN */
+  panNumber?: string;
+  /** optional e-mail of the customer, used for payment requests and reminders */
+  email?: string;
   hall: string;
 };
 
@@ -56,6 +60,11 @@ export type QuotePricing = {
   gstNumber: string;
   gstNumberVisible: boolean;
   customerGstNumberVisible?: boolean;
+  /** the customer's PAN lives here (no extra database column needed) */
+  customerPan?: string;
+  customerPanVisible?: boolean;
+  /** 'enquiry-link' when the customer filled the public form themselves */
+  source?: string;
   showCostPerGuest?: boolean;
   eventDates?: string[];
   eventSlots?: EventSlots;
@@ -71,9 +80,10 @@ export type QuotePricing = {
   payments?: QuotePayment[];
 };
 
-export type QuoteStatus = 'new' | 'contacted' | 'confirmed' | 'archived';
-export type QuoteInput = { reference: string; customer: QuoteCustomer; services: QuoteService[]; pricing: QuotePricing };
-export type Quote = QuoteInput & { id: string; createdAt: string; status: QuoteStatus };
+/** 'draft' = a customer filled the public enquiry link; no services or price yet. Saving it from the bill form turns it into 'new'. */
+export type QuoteStatus = 'draft' | 'new' | 'contacted' | 'confirmed' | 'archived';
+export type QuoteInput = { reference: string; customer: QuoteCustomer; services: QuoteService[]; pricing: QuotePricing; /** which branch the bill belongs to (owner picks; employees are always put in their own branch by the database) */ branchId?: string };
+export type Quote = QuoteInput & { id: string; createdAt: string; status: QuoteStatus; /** bumped by the database on every change; used to detect two people editing the same bill at once */ version?: number };
 
 export type BusinessProfile = {
   name: string;
@@ -102,7 +112,7 @@ export type PaymentSettings = {
 
 /* ------------------------------------------------------------ Roles & audit --- */
 export type Role = 'admin' | 'staff';
-export type Session = { email: string; role: Role; tenantId?: string; tenantName?: string; slug?: string; platform?: boolean } | null;
+export type Session = { email: string; role: Role; /** the first name the person typed the first time they signed in */ firstName?: string; tenantId?: string; tenantName?: string; slug?: string; platform?: boolean; /** true while the super admin is looking at a client's dashboard (read-only) */ viewing?: boolean } | null;
 
 /** What an employee may do. The owner changes these in Settings → Team. */
 /** `deleteBills` is always false: employees can never delete a bill (the database enforces it, no switch exists). */
@@ -113,8 +123,8 @@ export const DEFAULT_PERMISSIONS: StaffPermissions = { deleteBills: false, editB
 export type NumberingSettings = { prefix: string; start: number };
 export const DEFAULT_NUMBERING: NumberingSettings = { prefix: 'EV', start: 1001 };
 
-export type ActivitySettings = { retentionDays: number }; // 0 = keep forever
-export const DEFAULT_ACTIVITY_SETTINGS: ActivitySettings = { retentionDays: 0 };
+export type ActivitySettings = { retentionDays: number }; // 0 = keep forever; new businesses start at 7 days
+export const DEFAULT_ACTIVITY_SETTINGS: ActivitySettings = { retentionDays: 7 };
 
 export type ActivityAction =
   | 'bill.created' | 'bill.updated' | 'bill.deleted' | 'bill.booked' | 'bill.released'
@@ -129,11 +139,11 @@ export type ActivityData = {
 };
 export type ActivityEntry = {
   id: string; at: string; actorEmail: string; actorRole: Role | 'public' | 'system';
-  action: ActivityAction; reference: string; title: string; detail: string; data: ActivityData; legacy?: boolean;
+  action: ActivityAction; reference: string; title: string; detail: string; data: ActivityData; legacy?: boolean; branchId?: string;
 };
 export type ActivityDraft = Omit<ActivityEntry, 'id' | 'at' | 'actorEmail' | 'actorRole' | 'legacy'>;
 
-export type StaffMember = { id: string; email: string; active: boolean };
+export type StaffMember = { id: string; email: string; active: boolean; branchId?: string | null };
 
 /* ------------------------------------------------------------------ SaaS --- */
 /** The plan code (e.g. 'monthly', 'quarterly', 'yearly' or anything the software owner creates, like 'diwali-offer'). */
@@ -177,3 +187,84 @@ export type PlatformDashboard = {
   recentPayments: { tenant: string; amount: number; planName: string | null; paidAt: string; renewal: boolean; offline: boolean }[];
 };
 export type TenantPayment = { id: string; amount: number; planName: string | null; paidAt: string; offline: boolean };
+
+/* ------------------------------------------------------------ Collections (Super admin) --- */
+export type CollectBucket = 'overdue' | 'due_soon' | 'upcoming' | 'autopay' | 'later' | 'none';
+/** One business in Super admin -> Collections. Money is in rupees. */
+export type CollectionRow = {
+  id: string; name: string; ownerEmail: string | null; phone: string; state: SubState; bucket: CollectBucket;
+  period: string | null; planName: string | null; endsAt: string | null; daysLeft: number | null; autopay: boolean;
+  amountDue: number; planMonths: number; lastPaymentAt: string | null; lastAmount: number | null; paymentsCount: number; renewals: number; paid: number;
+  note: string; reminders: number; lastReminderAt: string | null; lastFollowupAt: string | null; promiseDate: string | null;
+};
+export type CollectedPayment = {
+  id: string; tenantId: string; tenant: string; ownerEmail: string | null; amount: number; planName: string | null; paidAt: string;
+  offline: boolean; method: string; note: string; renewal: boolean;
+};
+export type FollowUpAction = 'email' | 'whatsapp' | 'copy' | 'call' | 'note' | 'collected';
+export type FollowUp = { id: string; action: FollowUpAction; note: string; promiseDate: string | null; at: string };
+export type ReminderResult = { sent: number; failed: number; skipped: string[]; errors: string[] };
+
+
+/* ------------------------------------------------------------ Branches --- */
+export type Branch = { id: string; name: string; address: string; phone: string; isMain: boolean; active: boolean; createdAt: string; staff: number };
+/** `limit` = how many active branches the plan allows (raised when you approve a request). `myBranchId` is set for employees. */
+export type BranchInfo = { branches: Branch[]; limit: number; activeCount: number; myBranchId: string | null };
+
+/* ------------------------------------------------- Saved custom quotation items --- */
+export type Preset = { id: string; name: string; price: number; pricingType: PricingType; note?: string };
+
+/* ------------------------------------------------- Messages, requests, automation --- */
+export type NoticeKind = 'info' | 'reminder' | 'warning' | 'payment' | 'plan' | 'branch' | 'reply' | 'success';
+export type AppNotification = { id: string; kind: NoticeKind; title: string; body: string; actionUrl: string | null; createdAt: string; readAt: string | null; source: 'manual' | 'auto' };
+export type NotificationFeed = { unread: number; items: AppNotification[] };
+
+export type RequestKind = 'branch' | 'renewal' | 'support';
+export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'closed';
+/* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+export type RequestPayload = Record<string, any>;
+export type OwnerRequest = { id: string; kind: RequestKind; status: RequestStatus; subject: string; message: string; payload: RequestPayload; createdAt: string; decidedAt: string | null; note: string };
+export type PlatformRequest = OwnerRequest & { tenantId: string; business: string; ownerEmail: string | null; phone: string; amount: number; branchLimit: number; branchesUsed: number; periodEnd: string | null; subStatus: string | null };
+export type Lead = { id: string; createdAt: string; name: string; business: string; phone: string; email: string; message: string; status: 'new' | 'contacted' | 'done' };
+export type InboxCounts = { requests: number; leads: number };
+
+/** Who receives a message. segment: expiring_7 | expiring_30 | expired | due | trial | paid | multi_branch */
+export type Audience = { mode: 'all' } | { mode: 'selected'; ids: string[] } | { mode: 'segment'; segment: string };
+export type Recipient = { id: string; business: string; ownerEmail: string | null; phone: string; title: string; body: string; endDate?: string; plan?: string };
+export type SendResult = { campaignId: string; count: number; recipients: Recipient[]; email: boolean };
+export type Campaign = { id: string; createdAt: string; title: string; body: string; kind: NoticeKind; channels: string[]; audienceLabel: string; count: number; read: number };
+export type MessageTemplate = { id: string; name: string; title: string; body: string; kind: NoticeKind; builtin: boolean };
+export type MessageRule = { key: string; label: string; description: string; trigger: 'before_end' | 'after_end' | 'event'; appliesTo: 'any' | 'trial' | 'paid'; days: number; enabled: boolean; title: string; body: string; kind: NoticeKind; channels: string[]; sent: number; custom?: boolean };
+export type CustomRuleInput = { key?: string; label: string; trigger: 'before_end' | 'after_end'; appliesTo: 'any' | 'trial' | 'paid'; days: number; enabled: boolean; title: string; body: string; kind: string; channels: string[] };
+/** One branch as the software owner sees it (with how many bills and employees would move if it is deleted). */
+export type PlatformBranch = { id: string; name: string; address: string; phone: string; isMain: boolean; active: boolean; createdAt: string; bills: number; staff: number };
+
+export type PlatformConfig = { whatsapp: string; phone: string; email: string; upi: string; payee: string; bankText: string; instructions: string; branchPrice: number; allowSelfSignup: boolean };
+export type PaymentInfo = Partial<PlatformConfig>;
+export type PublicContact = { whatsapp: string; phone: string; email: string };
+export type TenantMeta = { id: string; businessType: string; phone: string; branchLimit: number; branches: number; owners: number; unread: number };
+export type NewOwner = { email: string; password: string; businessName: string; businessType: string; phone: string; period: string; until: string; amountRupees: number; note: string; tenantId?: string };
+export type NewOwnerResult = { email: string; name: string; slug: string; existing: boolean; linkedExistingLogin: boolean; tenantId: string };
+
+
+/* ---------------------------------------------- Billing quote and invoices --- */
+export type QuoteLine = { label: string; amount: number };
+/** What the owner has to pay for: renew plan and/or add branches. Calculated by the database. */
+export type BillingQuote = {
+  renew: boolean; period: string; planName: string; planMonths: number; planPrice: number; branchPrice: number;
+  extras: number; keep: number; newCount: number; monthsLeft: number; branchMonths: number; lines: QuoteLine[]; total: number; newEnd: string | null;
+};
+export type InvoiceParty = { name?: string; address?: string; gstin?: string; pan?: string; phone?: string; email?: string; terms?: string; footer?: string };
+export type Invoice = {
+  id: string; number: string; issuedAt: string; tenantId: string; business: string; billTo: InvoiceParty; seller: InvoiceParty;
+  items: { description: string; amount: number }[]; gstEnabled: boolean; gstRate: number; subtotal: number; gst: number; total: number; paid: number;
+  paymentRef: string; paidOn: string | null; periodFrom: string | null; periodTo: string | null; planName: string; notes: string;
+};
+export type InvoicePatch = Partial<Pick<Invoice, 'items' | 'gstEnabled' | 'gstRate' | 'paymentRef' | 'notes' | 'planName'>> & { number?: string; billTo?: InvoiceParty; seller?: InvoiceParty; paid?: number; paidOn?: string; issuedAt?: string };
+export type InvoiceSettings = InvoiceParty & { prefix: string; next: number; gstEnabled: boolean; gstRate: number };
+
+/* ------------------------------------------------------- Public enquiry link --- */
+/** What the public form (a customer opening the business's link) needs to know. Branches are only the active ones. */
+export type EnquiryInfo = { found: boolean; name: string; phone: string; /** the business logo (picture data) from Settings, if one was uploaded */ logo: string; open: boolean; branches: { id: string; name: string }[] };
+/** What a customer sends. Bill number, GST and PAN are deliberately not part of it. */
+export type EnquiryInput = { name: string; mobile: string; email: string; eventType: string; guests: number; dates: string[]; slots: EventSlots; branchId?: string; /** honeypot: must stay empty */ website?: string };
