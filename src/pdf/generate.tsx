@@ -20,6 +20,16 @@ export async function buildReportBlob(title: string, quotes: Quote[], business: 
   return render(createElement(ReportDocument, { title, quotes, business }));
 }
 
+export async function buildProfitReportBlob(title: string, quotes: Quote[], business: BusinessProfile): Promise<Blob> {
+  const { ProfitReportDocument } = await import('./ProfitReportDocument');
+  return render(createElement(ProfitReportDocument, { title, quotes, business }));
+}
+
+export async function buildEventPnLBlob(quote: Quote, business: BusinessProfile): Promise<Blob> {
+  const { EventPnLDocument } = await import('./ProfitReportDocument');
+  return render(createElement(EventPnLDocument, { quote, business }));
+}
+
 export async function buildInvoiceBlob(invoice: Invoice): Promise<Blob> {
   const { InvoiceDocument } = await import('./InvoiceDocument');
   return render(createElement(InvoiceDocument, { invoice }));

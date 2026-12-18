@@ -5,9 +5,10 @@ import { Button, Card, CardHeader, CountText, EmptyState, PageSkeleton, Select, 
 import { StatusBadge } from '@/components/PaymentBadge';
 import { RangePicker } from '@/components/RangePicker';
 import { BranchCompare } from '@/components/BranchCompare';
+import { ProfitSection } from '@/components/ProfitSection';
 import { useBranchScope } from '@/lib/branch';
 import { ActivityList } from '@/components/ActivityList';
-import { useActivitySettings, usePurgeActivity, useQuotes } from '@/lib/api';
+import { useActivitySettings, usePurgeActivity, useQuotes, useSession } from '@/lib/api';
 import { ACTIVITY_FILTERS, actorLabel, matchesFilter, type ActivityFilter } from '@/lib/activity';
 import { cn, fmtDate, inr, inrCompact } from '@/lib/format';
 import { quotePaymentState } from '@/lib/pricing';
@@ -84,6 +85,7 @@ export function Overview() {
   const { entries, isLoading: feedLoading, retention } = useActivityFeed(true);
   const { activitySettings } = useActivitySettings(true);
   const purge = usePurgeActivity();
+  const { isAdmin } = useSession();
   const { current: viewBranch, multi } = useBranchScope();
   const [range, setRange] = useState<RangeState>(() => loadRange('overview'));
   const [metric, setMetric] = useState<Metric>('revenue');
@@ -121,6 +123,8 @@ export function Overview() {
 
   const booked = quotes.filter((q) => q.status === 'confirmed');
   const outstanding = booked.reduce((a, q) => a + quotePaymentState(q.pricing).balance, 0);
+  const collected = booked.reduce((a, q) => a + quotePaymentState(q.pricing).received, 0);
+  const collectedShare = collected + outstanding > 0 ? Math.round((collected / (collected + outstanding)) * 100) : 0;
   const soon = upcoming(quotes, 6);
   const next30 = upcoming(quotes, 500).filter((x) => new Date(`${x.next}T00:00:00`).getTime() - Date.now() < 30 * 864e5).length;
   const total = chartVals.reduce((a, b) => a + b, 0);
@@ -132,16 +136,10 @@ export function Overview() {
           <h2 className="font-display text-3xl font-semibold text-text">{greeting()}</h2>
           <p className="mt-1 text-sm text-text-secondary">{multi ? (viewBranch ? `Showing ${viewBranch.name} only. Use the branch switcher at the top to change.` : 'Showing all branches combined.') : 'Here is your venue performance at a glance.'}</p>
         </div>
-        <div className="flex gap-3">
-          <Link href="/admin/new"><Button variant="gold"><Plus size={16} /> New Booking</Button></Link>
-          <Link href="/admin/calendar"><Button variant="outline"><CalendarDays size={16} /> View Calendar</Button></Link>
-        </div>
+        <div className="lg:max-w-[60%]"><RangePicker value={range} onChange={changeRange} earliest={earliestDate(quotes)} /></div>
       </div>
 
-      <Card className="p-4">
-        <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-gold">Report period</p>
-        <RangePicker value={range} onChange={changeRange} earliest={earliestDate(quotes)} />
-      </Card>
+      {isAdmin && <ProfitSection quotes={quotes} period={r} />}
 
       <BranchCompare period={r} />
 
@@ -149,7 +147,13 @@ export function Overview() {
         <Kpi icon={<Users size={19} />} label="Total quotations" value={String(now.quotations)} series={qs} change={delta(now.quotations, before.quotations)} note="vs previous period" />
         <Kpi icon={<CalendarCheck size={19} />} label="Booked events" value={String(now.booked)} series={bk} color="#16A36A" change={delta(now.booked, before.booked)} note={`${next30} in next 30 days`} />
         <Kpi icon={<IndianRupee size={19} />} label="Revenue collected" value={inrCompact(now.revenue)} series={rev} change={delta(now.revenue, before.revenue)} note="vs previous period" />
-        <Kpi icon={<Wallet size={19} />} label="Outstanding balance" value={inrCompact(outstanding)} note="on all booked events, today" />
+        <Card className="lift p-5">
+          <div className="flex items-center justify-between gap-2"><span className="grid size-10 place-items-center rounded-xl bg-surface-hover text-gold"><Wallet size={19} /></span><span className="text-[11px] text-text-secondary">all booked events, today</span></div>
+          <p className="mt-4 text-xs text-text-secondary">Outstanding balance</p>
+          <p className="mt-1 text-[28px] font-semibold leading-none tracking-tight text-text tabular"><CountText value={inrCompact(outstanding)} /></p>
+          <span className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-input" role="img" aria-label="Collected versus outstanding"><span className="bg-gold" style={{ width: `${collectedShare}%` }} /><span className="bg-steel-blue/60" style={{ width: `${100 - collectedShare}%` }} /></span>
+          <p className="mt-1.5 flex justify-between text-[11px] text-text-secondary"><span>{inrCompact(collected)} collected</span><span>{collectedShare}%</span></p>
+        </Card>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">

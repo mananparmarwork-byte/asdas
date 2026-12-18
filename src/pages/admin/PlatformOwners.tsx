@@ -4,6 +4,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, Selec
 import { usePlans, useSubscriptionOverview } from '@/lib/api';
 import { usePlatformConfig, usePlatformExt, usePlatformLeads, usePlatformRequests } from '@/lib/apiExt';
 import { PlatformSettingsTab } from '@/pages/admin/PlatformExtra';
+import { LeadsAndDemos } from '@/pages/admin/PlatformLeads';
 import { InvoiceSettingsCard } from '@/pages/admin/PlatformInvoices';
 import { cn, fmtDate, inr } from '@/lib/format';
 import { whatsappLink } from '@/lib/settings';
@@ -200,27 +201,6 @@ function DecideModal({ req, onClose }: { req: PlatformRequest; onClose: () => vo
   );
 }
 
-function LeadRow({ l, onMake }: { l: Lead; onMake: (l: Lead) => void }) {
-  const { toast } = useUi();
-  const { setLead } = usePlatformExt();
-  const set = (status: 'new' | 'contacted' | 'done' | 'delete') => setLead.mutate({ id: l.id, status }, { onError: (e) => toast(e.message, 'error') });
-  return (
-    <li className="flex flex-wrap items-center gap-3 px-5 py-4">
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-text">{l.name}{l.business && <span className="text-text-secondary">· {l.business}</span>}<Badge tone={l.status === 'new' ? 'gold' : l.status === 'contacted' ? 'info' : 'neutral'}>{l.status}</Badge></p>
-        <p className="mt-0.5 text-xs text-text-secondary">{[l.phone, l.email].filter(Boolean).join(' · ') || 'No contact'} · {fmtDate(l.createdAt)}</p>
-        {l.message && <p className="mt-1 text-xs text-text-secondary">{l.message}</p>}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {l.phone && <a href={whatsappLink(l.phone, `Hello ${l.name}, thank you for your interest in Eventora OS.`)} target="_blank" rel="noreferrer" onClick={() => l.status === 'new' && set('contacted')}><Button size="sm" variant="outline"><MessageCircle size={13} /> WhatsApp</Button></a>}
-        <Button size="sm" variant="gold" onClick={() => onMake(l)}><UserPlus size={13} /> Create owner</Button>
-        {l.status !== 'done' && <Button size="sm" variant="ghost" onClick={() => set('done')}>Done</Button>}
-        <Button size="sm" variant="ghost" onClick={() => set('delete')}>Delete</Button>
-      </div>
-    </li>
-  );
-}
-
 export function RequestsTab() {
   const [filter, setFilter] = useState<'pending' | 'all' | 'leads'>('pending');
   const reqs = usePlatformRequests(filter === 'pending' ? 'pending' : undefined);
@@ -232,20 +212,16 @@ export function RequestsTab() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="font-display text-2xl font-semibold text-text">Requests</h2><p className="mt-1 text-sm text-text-secondary">Extra-branch requests, renewal requests with payment references, messages from owners, and people asking for access.</p></div>
+        <div><h2 className="font-display text-2xl font-semibold text-text">Requests</h2><p className="mt-1 text-sm text-text-secondary">Extra-branch requests, renewal requests with payment references, messages from owners, and businesses asking for access or a demo.</p></div>
         <div className="flex flex-wrap gap-1 rounded-2xl border border-border bg-surface p-1">
-          {([['pending', 'Waiting', 0], ['all', 'All requests', 0], ['leads', 'Access leads', newLeads]] as const).map(([id, label, n]) => (
+          {([['pending', 'Waiting', 0], ['all', 'All requests', 0], ['leads', 'Access requests & demos', newLeads]] as const).map(([id, label, n]) => (
             <button key={id} type="button" onClick={() => setFilter(id)} className={cn('flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors', filter === id ? 'bg-gold text-text-on-gold' : 'text-text-secondary hover:text-text')}>{label}{n > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-obsidian/20 px-1.5 text-[11px] font-bold">{n}</span>}</button>
           ))}
         </div>
       </div>
 
-      <Card>
-        {filter === 'leads' ? (
-          leads.isLoading ? <Spinner label="Loading leads" /> : leads.error ? <p className="p-5 text-sm text-error">{(leads.error as Error).message}</p> : (leads.data ?? []).length === 0
-            ? <EmptyState icon={<Inbox />} title="No access leads yet" text="People who press “Request access” on your website appear here." />
-            : <ul className="divide-y divide-border/60">{(leads.data ?? []).map((l) => <LeadRow key={l.id} l={l} onMake={setMakeFrom} />)}</ul>
-        ) : reqs.isLoading ? <Spinner label="Loading requests" /> : reqs.error ? <p className="p-5 text-sm text-error">{(reqs.error as Error).message}</p> : (reqs.data ?? []).length === 0
+      {filter === 'leads' ? <LeadsAndDemos onMake={setMakeFrom} /> : <Card>
+        {reqs.isLoading ? <Spinner label="Loading requests" /> : reqs.error ? <p className="p-5 text-sm text-error">{(reqs.error as Error).message}</p> : (reqs.data ?? []).length === 0
           ? <EmptyState icon={<Inbox />} title={filter === 'pending' ? 'Nothing is waiting' : 'No requests yet'} text="Owners send these from Billing, Branches and Messages." />
           : (
             <ul className="divide-y divide-border/60">
@@ -262,7 +238,7 @@ export function RequestsTab() {
               ))}
             </ul>
           )}
-      </Card>
+      </Card>}
       {open && <DecideModal req={open} onClose={() => setOpen(null)} />}
       {makeFrom && <AddOwnerModal prefill={{ name: makeFrom.name, business: makeFrom.business, phone: makeFrom.phone, email: makeFrom.email }} onClose={() => setMakeFrom(null)} />}
     </div>

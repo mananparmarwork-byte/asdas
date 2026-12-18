@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, Redirect, useLocation } from 'wouter';
-import { AlertTriangle, BarChart3, Bell, Building2, CalendarDays, ChevronsLeft, ChevronsRight, Eye, FileClock, FilePlus2, FileText, Layers, LayoutDashboard, LogOut, Menu, Plus, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, BarChart3, Bell, Building2, CalendarDays, ChevronDown, ChevronsLeft, ChevronsRight, CreditCard, Eye, FileClock, FilePlus2, FileText, Layers, LayoutDashboard, LogOut, Menu, Plus, Settings, ShieldCheck, UserCircle, X } from 'lucide-react';
 import { platformViewEnd } from '@/lib/dataTools';
 import { Brand } from '@/components/Logo';
 import { BranchSwitcher } from '@/components/BranchSwitcher';
@@ -18,23 +18,28 @@ import { cn, initials } from '@/lib/format';
 
 // `owner: true` = only the owner sees it. Employees get: New bill, Bills (take payments), Calendar.
 // `group`: the heading it sits under in the sidebar.
-type NavItem = { href: string; label: string; staffLabel?: string; icon: typeof Layers; exact?: boolean; owner?: boolean; staffOnly?: boolean; platform?: boolean; group: 'Workspace' | 'Management' };
+type NavItem = { href: string; label: string; staffLabel?: string; icon: typeof Layers; exact?: boolean; owner?: boolean; staffOnly?: boolean; platform?: boolean; group: 'Workspace' | 'Management'; /** lives inside the collapsible Settings menu (rarely used) */ sub?: boolean };
+// Main sidebar = what is used every day. Everything else is tucked into the Settings menu.
 const NAV: NavItem[] = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true, owner: true, group: 'Workspace' },
   { href: '/admin/new', label: 'New bill', icon: FilePlus2, staffOnly: true, group: 'Workspace' },
   { href: '/admin/quotes', label: 'Quotations', staffLabel: 'Bills & payments', icon: FileText, group: 'Workspace' },
   { href: '/admin/calendar', label: 'Calendar', icon: CalendarDays, group: 'Workspace' },
-  { href: '/admin/activity', label: 'Activity', icon: FileClock, owner: true, group: 'Workspace' },
-  { href: '/admin/catalog', label: 'Catalog', icon: Layers, owner: true, group: 'Workspace' },
   { href: '/admin/reports', label: 'Reports', icon: BarChart3, owner: true, group: 'Workspace' },
-  { href: '/admin/branches', label: 'Branches', icon: Building2, owner: true, group: 'Workspace' },
-  { href: '/admin/messages', label: 'Messages', icon: Bell, owner: true, group: 'Workspace' },
+  // ---- inside the Settings menu ----
+  { href: '/admin/catalog', label: 'Catalog & prices', icon: Layers, owner: true, group: 'Workspace', sub: true },
+  { href: '/admin/branches', label: 'Branches', icon: Building2, owner: true, group: 'Workspace', sub: true },
+  { href: '/admin/messages', label: 'Messages', icon: Bell, owner: true, group: 'Workspace', sub: true },
+  { href: '/admin/activity', label: 'Activity log', icon: FileClock, owner: true, group: 'Workspace', sub: true },
+  { href: '/admin/settings', label: 'Business & team', icon: Settings, owner: true, group: 'Workspace', sub: true },
+  { href: '/admin/billing', label: 'Plan & subscription', icon: CreditCard, owner: true, group: 'Workspace', sub: true },
+  { href: '/admin/account', label: 'My account', icon: UserCircle, owner: true, group: 'Workspace', sub: true },
   { href: '/admin/platform', label: 'Super admin', icon: ShieldCheck, platform: true, group: 'Management' },
 ];
 
 const TITLES: [string, string][] = [
   ['/admin/new', 'New quotation'], ['/admin/edit', 'Edit quotation'], ['/admin/quotes', 'Quotations'], ['/admin/calendar', 'Calendar'], ['/admin/activity', 'Activity'],
-  ['/admin/catalog', 'Catalog'], ['/admin/billing', 'Settings'], ['/admin/branches', 'Branches'], ['/admin/messages', 'Messages'], ['/admin/account', 'My account'], ['/admin/platform', 'Super admin'], ['/admin/reports', 'Reports'], ['/admin/settings', 'Settings'], ['/admin', 'Dashboard'],
+  ['/admin/catalog', 'Catalog'], ['/admin/billing', 'Plan & subscription'], ['/admin/branches', 'Branches'], ['/admin/messages', 'Messages'], ['/admin/account', 'My account'], ['/admin/platform', 'Super admin'], ['/admin/reports', 'Reports'], ['/admin/settings', 'Settings'], ['/admin', 'Dashboard'],
 ];
 
 const IDLE_MINUTES = 30;
@@ -112,6 +117,7 @@ export function AdminLayout({ children, ownerOnly = false, platformOnly = false 
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [drawer, setDrawer] = useState(false);
   const [welcome, setWelcome] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const { toast } = useUi();
   const { feed } = useNotifications(Boolean(session) && isAdmin);
   const { data: inbox } = useInboxCounts(Boolean(session?.platform));
@@ -152,13 +158,18 @@ export function AdminLayout({ children, ownerOnly = false, platformOnly = false 
   if (locked && isAdmin && location !== '/admin/billing' && location !== '/admin/account' && location !== '/admin/messages' && !canUsePlatform) return <Redirect to="/admin/billing" />;
   if (platformOnly && !session.platform) return <PlatformDenied email={session.email} onSignOut={async () => { await signOut(); qc.clear(); navigate('/login'); }} />;
   if (ownerOnly && !isAdmin) return <Redirect to={isAdmin ? '/admin' : '/admin/new'} />;
-  const items = NAV.filter((i) => (i.platform ? Boolean(session.platform) : isAdmin ? !i.staffOnly : !i.owner)).filter((i) => !locked || i.href === '/admin/messages' || i.platform);
+  const items = NAV.filter((i) => (i.platform ? Boolean(session.platform) : isAdmin ? !i.staffOnly : !i.owner)).filter((i) => !locked || i.href === '/admin/messages' || i.href === '/admin/billing' || i.href === '/admin/account' || i.platform);
 
   const title = TITLES.find(([p]) => location.startsWith(p))?.[1] ?? 'Eventora OS';
   const isActive = (item: NavItem) => (item.exact ? location === item.href : location.startsWith(item.href));
   const labelOf = (item: NavItem) => (!isAdmin && item.staffLabel) || item.label;
   const searchPages = items.map((i) => ({ href: i.href, label: labelOf(i) }));
-  const groups = (['Workspace', 'Management'] as const).map((g) => ({ name: g, items: items.filter((i) => i.group === g) })).filter((g) => g.items.length > 0);
+  const mainItems = items.filter((i) => i.group === 'Workspace' && !i.sub);
+  const subItems = items.filter((i) => i.sub);
+  const mgmtItems = items.filter((i) => i.group === 'Management');
+  const subActive = subItems.some(isActive);
+  const settingsShown = settingsOpen || subActive;
+  const groups = [{ name: 'Workspace', items: mainItems }, { name: 'Management', items: mgmtItems }].filter((g) => g.items.length > 0);
   const pendingPlatform = (inbox?.requests ?? 0) + (inbox?.leads ?? 0);
 
   const sidebar = (compact: boolean) => (
@@ -187,6 +198,44 @@ export function AdminLayout({ children, ownerOnly = false, platformOnly = false 
             </div>
           </div>
         ))}
+        {subItems.length > 0 && (
+          <div>
+            {!compact ? <p className="mb-2 px-3.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-text-disabled">More</p> : <div className="mx-3 mb-2 h-px bg-border/70" />}
+            {compact ? (
+              <Link href={subItems[0].href} title="Settings & more" className={cn('group relative flex h-11 items-center justify-center rounded-xl text-sm font-medium transition-colors', subActive ? 'bg-white/10 text-text' : 'text-text-secondary hover:bg-white/5 hover:text-text')}>
+                {subActive && <span className="absolute left-0 top-2.5 h-6 w-[3px] rounded-r bg-gold" />}
+                <Settings size={19} className={cn(subActive && 'text-gold')} />
+                {feed.unread > 0 && <span className="absolute right-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-gold px-1.5 text-[10px] font-bold text-brand">{feed.unread}</span>}
+              </Link>
+            ) : (
+              <>
+                <button type="button" onClick={() => setSettingsOpen(!settingsShown)} aria-expanded={settingsShown} aria-controls="settings-submenu"
+                  className={cn('group relative flex h-11 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors', subActive ? 'text-text' : 'text-text-secondary hover:bg-white/5 hover:text-text')}>
+                  <Settings size={19} className={cn('shrink-0', subActive && 'text-gold')} />
+                  <span className="truncate">Settings & more</span>
+                  {!settingsShown && feed.unread > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1.5 text-[10px] font-bold text-brand">{feed.unread}</span>}
+                  <ChevronDown size={15} className={cn('ml-auto shrink-0 transition-transform', settingsShown && 'rotate-180')} />
+                </button>
+                {settingsShown && (
+                  <div id="settings-submenu" className="ml-[22px] mt-1 space-y-0.5 border-l border-border/70 pl-2.5">
+                    {subItems.map((item) => {
+                      const active = isActive(item);
+                      const Icon = item.icon;
+                      const badge = item.href === '/admin/messages' ? feed.unread : 0;
+                      return (
+                        <Link key={item.href} href={item.href} className={cn('flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors', active ? 'bg-white/10 text-text' : 'text-text-secondary hover:bg-white/5 hover:text-text')}>
+                          <Icon size={15} className={cn('shrink-0', active && 'text-gold')} />
+                          <span className="truncate">{labelOf(item)}</span>
+                          {badge > 0 && <span className="ml-auto grid min-w-5 place-items-center rounded-full bg-gold px-1.5 text-[10px] font-bold text-brand">{badge}</span>}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </nav>
       <div className="border-t border-border/70 p-3">
         <div className={cn('flex items-center gap-3 rounded-xl p-2', compact && 'justify-center')}>

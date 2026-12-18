@@ -1,95 +1,61 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { Building2, Check, CalendarCheck, FileText, Gift, History, IndianRupee, Megaphone, Minus, Plus, ShieldCheck, Users, Wallet, BarChart3, Bell, Layers } from 'lucide-react';
-import { Brand } from '@/components/Logo';
-import { Button, Card } from '@/components/ui';
-import { usePlans } from '@/lib/api';
-import { BONUSES, branchMonthlyRate, branchPlanPrice, FEATURES, PLAN_NAME, perLabel } from '@/lib/plans';
-import { cn, inr } from '@/lib/format';
-import type { BillingPeriod, Plan } from '@/lib/types';
+import { ArrowRight, BarChart3, Bell, Building2, CalendarCheck, CheckCircle2, ClipboardList, FileText, History, Layers, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { Button } from '@/components/ui';
+import { ContactButtons, PublicFooter, PublicHeader } from '@/components/PublicChrome';
+import { ACCESS_MESSAGE, SITE } from '@/lib/siteContact';
 
-const HIGHLIGHTS = [
-  { icon: FileText, title: 'Quotes & invoices in minutes', text: 'Pick services, see the price live, send a branded PDF or WhatsApp message.' },
-  { icon: CalendarCheck, title: 'No double bookings', text: 'See free time on every date. Booked slots are blocked automatically.' },
-  { icon: Wallet, title: 'Collect payments', text: 'UPI QR, cash and bank. Every rupee tracked against the right bill.' },
-  { icon: Users, title: 'Your team, your rules', text: 'Employees take payments and make bills. You decide what they may change.' },
-  { icon: History, title: 'See everything that happens', text: 'Deleted bills, changed amounts, cancelled payments: all recorded with who did it.' },
-  { icon: IndianRupee, title: 'Know your numbers', text: 'Revenue and bookings by day, week, month or any dates you choose.' },
-  { icon: Building2, title: 'Multiple branches, one login', text: 'Run several halls or outlets together. Every branch has its own bills, staff and calendar, and you switch or combine them in one click.' },
-  { icon: BarChart3, title: 'Branch-wise reports', text: 'See bookings, collections and balances for each branch side by side, and download PDF or Excel reports.' },
-  { icon: Layers, title: 'Your catalog, your prices', text: 'Edit menus, services and rates, and add custom items to any quotation on the spot.' },
-  { icon: Bell, title: 'Reminders and messages', text: 'Plan reminders and updates from the Eventora team appear right inside your workspace.' },
-  { icon: ShieldCheck, title: 'Safe and private', text: 'Two-step verification, automatic sign-out and data that only your team can see.' },
-  { icon: Gift, title: 'Free website included', text: 'A business website worth ₹25,000 comes free while you use Eventora OS.' },
+const FEATURES = [
+  { icon: FileText, title: 'Quotations & invoices', text: 'Pick services, watch the price build live and share a branded PDF or WhatsApp message in minutes.' },
+  { icon: CalendarCheck, title: 'No double bookings', text: 'A live calendar shows free time on every date and blocks booked slots automatically.' },
+  { icon: Wallet, title: 'Payments & dues', text: 'UPI QR, cash and bank, tracked against the right bill, with payment reminders.' },
+  { icon: BarChart3, title: 'Profit & expenses', text: 'Estimated against actual costs, margin and cost per guest for every event.' },
+  { icon: Building2, title: 'Branches, one login', text: 'Run several halls or outlets together while each keeps its own bills, staff and calendar.' },
+  { icon: ShieldCheck, title: 'Private and secure', text: 'Two-step verification, automatic sign-out and data that only your own team can see.' },
 ];
 
-/** The plans buyers can choose. They come from the database: the software owner creates them in Super admin -> Plans & prices. */
-export function PricingCards({ cta, period: controlled, onPeriod, finalPrice }: { cta: (p: BillingPeriod) => React.ReactNode; period?: BillingPeriod; onPeriod?: (p: BillingPeriod) => void; finalPrice?: number | null }) {
-  const { plans } = usePlans();
-  const [inner, setInner] = useState<BillingPeriod>('');
-  const [extra, setExtra] = useState(0);
-  const fallback = (plans.find((x) => x.popular) ?? plans[0])?.period ?? '';
-  const wanted = controlled ?? inner;
-  const period = plans.some((x) => x.period === wanted) ? wanted : fallback;
-  // keep the page that owns the selection (Buy / Billing) in step with what is really shown
-  useEffect(() => { if (period && period !== controlled) onPeriod?.(period); }, [period, controlled, onPeriod]);
-  const choose = (p: BillingPeriod) => { setInner(p); onPeriod?.(p); };
-  const plan = plans.find((x) => x.period === period);
-  if (!plan) return <p className="text-center text-sm text-text-secondary">No plans are on sale right now. Please check back soon.</p>;
+const STEPS = [
+  { n: '1', title: 'Tell us about your venue', text: 'Send the access request form, or book a demo at a time that suits you.' },
+  { n: '2', title: 'We talk and show you around', text: 'Our team calls you, understands your needs and walks you through Eventora OS.' },
+  { n: '3', title: 'Your workspace goes live', text: 'After approval we create your secure owner login and set up your business.' },
+];
 
-  // "save X%" compares each plan with the cheapest price per month among the plans
-  const perMonth = (p: Plan) => p.price / p.months;
-  const best = Math.max(...plans.map(perMonth));
-  const save = (p: Plan) => (best > 0 ? Math.max(0, Math.round((1 - perMonth(p) / best) * 100)) : 0);
-  const features = plan.features.length >= 4 ? plan.features : FEATURES;
-  const shown = finalPrice ?? plan.price;
-  const branchRate = branchMonthlyRate(plan.months);
-  const branchTotal = branchPlanPrice(plan.months);
-  const grand = shown + extra * branchTotal;
+/** Abstract product picture: a calendar, a revenue chart and a few activity rows. Pure CSS, no images to load. */
+function HeroArt() {
+  const bars = [38, 56, 44, 72, 60, 88, 76];
   return (
-    <div>
-      {plans.length > 1 && (
-        <div className="mx-auto flex w-fit max-w-full flex-wrap justify-center rounded-2xl border border-border bg-surface p-1" role="tablist" aria-label="Plans">
-          {plans.map((p) => (
-            <button key={p.period} type="button" role="tab" aria-selected={period === p.period} onClick={() => choose(p.period)}
-              className={cn('rounded-xl px-4 py-2 text-sm font-medium transition-colors', period === p.period ? 'bg-gold text-text-on-gold' : 'text-text-secondary hover:text-text')}>
-              {p.name}{save(p) > 0 && <span className={cn('ml-2 text-[11px] font-semibold', period === p.period ? 'text-text-on-gold/70' : 'text-success')}>save {save(p)}%</span>}
-            </button>
-          ))}
-        </div>
-      )}
-      <Card className="mx-auto mt-8 max-w-lg border-gold/30 p-8 text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gold">{PLAN_NAME} · {plan.name}{plan.popular && plans.length > 1 ? ' · most popular' : ''}</p>
-        {plan.description && <p className="mt-2 text-sm text-text-secondary">{plan.description}</p>}
-        {finalPrice != null && finalPrice < plan.price && <p className="mt-3 text-lg text-text-disabled line-through tabular">{inr(plan.price)}</p>}
-        <p className={cn('font-display text-5xl font-semibold text-text tabular', finalPrice == null && 'mt-3')}>{inr(shown)}</p>
-        <p className="mt-1 text-sm text-text-secondary">{perLabel(plan.months)}{plan.months > 1 ? ` · about ${inr(Math.round(shown / plan.months))} a month` : ''}</p>
-        <p className="mt-1 text-xs text-text-secondary">for your main branch</p>
-        <div className="mt-5 rounded-2xl border border-border bg-surface-hover/60 p-4 text-left">
-          <div className="flex items-center justify-between gap-3">
-            <div><p className="text-sm font-semibold text-text">Extra branches</p><p className="text-xs text-text-secondary">{inr(branchRate)} per month for each · {inr(branchTotal)} {perLabel(plan.months)}</p></div>
-            <div className="flex items-center gap-2">
-              <button type="button" aria-label="Fewer branches" onClick={() => setExtra((n) => Math.max(0, n - 1))} className="grid size-8 place-items-center rounded-lg border border-border bg-surface text-text-secondary hover:text-text"><Minus size={14} /></button>
-              <span className="w-6 text-center text-sm font-semibold tabular text-text">{extra}</span>
-              <button type="button" aria-label="More branches" onClick={() => setExtra((n) => Math.min(20, n + 1))} className="grid size-8 place-items-center rounded-lg border border-border bg-surface text-text-secondary hover:text-text"><Plus size={14} /></button>
+    <div className="relative mx-auto w-full max-w-[520px]" aria-hidden="true">
+      <div className="absolute -inset-6 rounded-[2rem] bg-gradient-to-br from-[#3478F6]/30 via-transparent to-[#6AA2FF]/20 blur-2xl" />
+      <div className="relative rounded-3xl border border-white/15 bg-white/[0.07] p-4 shadow-[0_30px_80px_rgba(5,10,25,.55)] backdrop-blur-sm sm:p-5">
+        <div className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-white/25" /><span className="size-2.5 rounded-full bg-white/25" /><span className="size-2.5 rounded-full bg-white/25" /></div>
+        <div className="mt-4 grid grid-cols-5 gap-3">
+          <div className="col-span-3 rounded-2xl bg-white p-4 text-[#172B4D]">
+            <div className="flex items-center justify-between"><span className="text-[11px] font-semibold">December</span><span className="rounded-full bg-[#E7F6EF] px-2 py-0.5 text-[9px] font-semibold text-[#16A36A]">10 booked</span></div>
+            <div className="mt-3 grid grid-cols-7 gap-1.5 text-center text-[9px] text-[#64748B]">
+              {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i}>{d}</span>)}
+              {Array.from({ length: 28 }, (_, i) => {
+                const booked = [4, 5, 11, 12, 13, 18, 19, 20, 25, 26].includes(i);
+                const hold = [8, 22].includes(i);
+                return <span key={i} className={`grid aspect-square place-items-center rounded-md text-[9px] ${booked ? 'bg-[#3478F6] font-semibold text-white' : hold ? 'bg-[#FDF3E0] text-[#B7791F]' : 'bg-[#F1F4F9]'}`}>{i + 1}</span>;
+              })}
             </div>
           </div>
-          {extra > 0 && <p className="mt-3 border-t border-border pt-3 text-xs text-text-secondary">{inr(shown)} main + {extra} × {inr(branchTotal)} = <strong className="text-sm text-text">{inr(grand)}</strong> {perLabel(plan.months)}</p>}
-        </div>
-        <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-success-bg px-3 py-1 text-[11px] font-medium text-success"><Check size={12} /> Simple manual billing: pay us directly, we switch access on</p>
-        <div className="mt-5 space-y-2 text-left">
-          {BONUSES.map((b, i) => (
-            <div key={b.title} className="flex gap-3 rounded-xl border border-gold/30 bg-gold/5 p-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gold/15 text-gold">{i === 0 ? <Gift size={16} /> : <Megaphone size={16} />}</span>
-              <span><span className="block text-sm font-semibold text-text">{b.title}</span><span className="block text-xs text-text-secondary">{b.text}</span></span>
+          <div className="col-span-2 flex flex-col gap-3">
+            <div className="rounded-2xl bg-[#3478F6] p-3.5 text-white"><p className="text-[9px] uppercase tracking-wider text-white/70">This month</p><p className="mt-1 text-xl font-semibold">₹8.4L</p><p className="text-[9px] text-white/70">collected</p></div>
+            <div className="flex-1 rounded-2xl bg-white p-3.5">
+              <p className="text-[9px] font-semibold text-[#64748B]">Revenue</p>
+              <div className="mt-2 flex h-14 items-end gap-1">
+                {bars.map((h, i) => <span key={i} className="flex-1 rounded-sm bg-gradient-to-t from-[#3478F6] to-[#8DB6FF]" style={{ height: `${h}%` }} />)}
+              </div>
             </div>
+          </div>
+        </div>
+        <div className="mt-3 space-y-2">
+          {[['Wedding reception · 450 guests', 'Booked'], ['Corporate dinner · 120 guests', 'Quotation sent']].map(([t, s]) => (
+            <div key={t} className="flex items-center justify-between rounded-xl bg-white/10 px-3.5 py-2.5 text-[11px] text-white"><span>{t}</span><span className="rounded-full bg-white/15 px-2 py-0.5 text-[9px] font-semibold">{s}</span></div>
           ))}
         </div>
-        <ul className="mt-6 space-y-2.5 text-left text-sm">
-          {features.map((f) => <li key={f} className="flex items-start gap-2.5 text-text-secondary"><Check size={16} className="mt-0.5 shrink-0 text-gold" />{f}</li>)}
-        </ul>
-        <div className="mt-8">{cta(period)}</div>
-      </Card>
+      </div>
+      <div className="absolute -bottom-4 -left-3 flex items-center gap-2 rounded-2xl bg-white px-3.5 py-2.5 text-[11px] font-semibold text-[#172B4D] shadow-[0_14px_30px_rgba(5,10,25,.35)] sm:-left-8"><CheckCircle2 size={15} className="text-[#16A36A]" /> Advance received</div>
     </div>
   );
 }
@@ -97,53 +63,92 @@ export function PricingCards({ cta, period: controlled, onPeriod, finalPrice }: 
 export function Landing() {
   return (
     <div className="min-h-dvh bg-page text-text">
-      <header className="sidebar-dark sticky top-0 z-20 bg-gradient-to-r from-[#0A1226] via-[#101D35] to-[#1B3160] shadow-[0_10px_30px_rgba(10,18,38,.35)]">
-        <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between px-4 sm:px-8">
-          <Brand subtitle="Venue & event operations" onDark />
-          <div className="flex items-center gap-2">
-            <Link href="/login"><Button variant="ghost" className="text-[#EAF0FB] hover:bg-white/10">Sign in</Button></Link>
-            <Link href="/request-access"><Button variant="gold" className="bg-[#3478F6] hover:bg-[#4A8AFF]">Request access</Button></Link>
-          </div>
-        </div>
-        <div className="h-[3px] bg-gradient-to-r from-transparent via-[#3478F6] to-transparent" />
-      </header>
+      <PublicHeader current="home" />
 
-      <section className="relative overflow-hidden px-4 py-20 text-center sm:px-8 sm:py-28">
-        <div className="pointer-events-none absolute -top-32 left-1/2 size-[720px] -translate-x-1/2 rounded-full bg-gold/[0.07] blur-3xl" />
-        <div className="relative mx-auto max-w-3xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">For banquets, venues and event planners</p>
-          <h1 className="mt-4 font-display text-4xl font-semibold leading-tight sm:text-6xl">Run your venue from one calm dashboard.</h1>
-          <p className="mx-auto mt-5 max-w-xl text-base text-text-secondary">Quotations, bookings, payments and your team in one place, with a full record of everything that happens.</p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href="/request-access"><Button variant="gold" size="lg">Request access</Button></Link>
-            <Button variant="outline" size="lg" onClick={() => document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>See pricing</Button>
+      {/* hero */}
+      <section className="sidebar-dark relative overflow-hidden bg-gradient-to-br from-[#0A1226] via-[#101D35] to-[#1B3160] px-4 pb-20 pt-14 sm:px-8 sm:pb-28 sm:pt-20">
+        <div className="pointer-events-none absolute -right-40 -top-40 size-[560px] rounded-full bg-[#3478F6]/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-52 left-1/4 size-[480px] rounded-full bg-[#6AA2FF]/10 blur-3xl" />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.05fr_1fr]">
+          <div className="fade-up text-center lg:text-left">
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9CC0FF]">For banquets, party plots &amp; restaurants</p>
+            <h1 className="mt-5 font-display text-4xl font-semibold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[3.4rem]">Run your venue from one calm dashboard.</h1>
+            <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-[#B8C6E2] lg:mx-0">Quotations, bookings, payments, profit and your team in one secure workspace, with a full record of everything that happens.</p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
+              <Link href="/request-access"><Button variant="gold" size="lg" className="bg-[#3478F6] hover:bg-[#4A8AFF]">Request access <ArrowRight size={16} /></Button></Link>
+              <Link href="/book-demo"><Button variant="outline" size="lg" className="border-white/25 bg-white/10 text-white hover:border-white/40 hover:bg-white/20">Book a demo</Button></Link>
+            </div>
+            <p className="mt-4 text-xs text-[#8FA1C4]">Already a customer? <Link href="/login" className="font-semibold text-[#9CC0FF] hover:underline">Sign in</Link></p>
           </div>
-          <p className="mt-3 text-xs text-text-disabled">We set up your owner login and switch your workspace on · your data stays yours · <Link href="/login" className="text-gold hover:underline">sign in</Link></p>
+          <div className="fade-up"><HeroArt /></div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-8">
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {HIGHLIGHTS.map(({ icon: Icon, title, text }) => (
-            <Card key={title} className="p-6"><span className="grid size-11 place-items-center rounded-xl bg-surface-hover text-gold"><Icon size={20} /></span><h3 className="mt-4 text-base font-semibold">{title}</h3><p className="mt-1.5 text-sm text-text-secondary">{text}</p></Card>
+      {/* features */}
+      <section id="features" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:px-8">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">Everything in one place</p>
+          <h2 className="mt-3 font-display text-3xl font-semibold sm:text-4xl">Built for how venues really work</h2>
+          <p className="mt-3 text-sm leading-relaxed text-text-secondary">From the first enquiry to the final payment, Eventora OS keeps your team, your calendar and your numbers in step.</p>
+        </div>
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map(({ icon: Icon, title, text }) => (
+            <div key={title} className="lift rounded-2xl border border-border bg-surface p-6 card-glow">
+              <span className="grid size-11 place-items-center rounded-xl bg-gradient-to-br from-[#3478F6]/15 to-[#6AA2FF]/10 text-gold"><Icon size={20} /></span>
+              <h3 className="mt-4 text-base font-semibold">{title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-text-secondary">{text}</p>
+            </div>
           ))}
         </div>
-      </section>
-
-      <section id="pricing" className="scroll-mt-24 px-4 pb-24 sm:px-8">
-        <div className="mx-auto max-w-6xl">
-          <h2 className="text-center font-display text-3xl font-semibold">Simple pricing</h2>
-          <p className="mx-auto mb-8 mt-2 max-w-lg text-center text-sm text-text-secondary">One plan with everything included for your main branch. Add branches at a lower rate on longer plans. Choose the period that suits you.</p>
-          <PricingCards cta={(p) => (
-            <div className="space-y-3">
-              <Link href="/request-access"><Button variant="gold" size="lg" className="w-full">Request access</Button></Link>
-              <p className="text-xs text-text-secondary">We will contact you and set everything up.</p>
-            </div>
-          )} />
+        <div className="mx-auto mt-8 flex max-w-3xl flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-text-secondary">
+          {[[Users, 'Owner and employee roles'], [History, 'Activity log of every change'], [Layers, 'Your own menu and rates'], [Bell, 'Reminders and in-app messages'], [ClipboardList, 'Reports in PDF and Excel']].map(([I, t]) => {
+            const Icon = I as typeof Users;
+            return <span key={t as string} className="inline-flex items-center gap-1.5"><Icon size={13} className="text-gold" /> {t as string}</span>;
+          })}
         </div>
       </section>
 
-      <footer className="border-t border-border/60 px-4 py-8 text-center text-xs text-text-disabled">© {new Date().getFullYear()} Eventora OS</footer>
+      {/* how it works */}
+      <section className="border-y border-border bg-surface px-4 py-20 sm:px-8">
+        <div className="mx-auto max-w-6xl">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">Getting started</p>
+            <h2 className="mt-3 font-display text-3xl font-semibold sm:text-4xl">Simple, personal onboarding</h2>
+          </div>
+          <ol className="mt-12 grid gap-6 md:grid-cols-3">
+            {STEPS.map((s) => (
+              <li key={s.n} className="relative rounded-2xl border border-border bg-page p-6">
+                <span className="grid size-9 place-items-center rounded-full bg-gold text-sm font-semibold text-text-on-gold">{s.n}</span>
+                <h3 className="mt-4 text-base font-semibold">{s.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-text-secondary">{s.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* contact + access */}
+      <section id="contact" className="scroll-mt-24 px-4 py-20 sm:px-8">
+        <div className="sidebar-dark relative mx-auto max-w-5xl overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#0A1226] via-[#101D35] to-[#1F3A72] p-8 text-center shadow-[0_30px_70px_rgba(16,29,53,.35)] sm:p-12">
+          <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[#3478F6]/25 blur-3xl" />
+          <div className="relative">
+            <h2 className="font-display text-3xl font-semibold text-white sm:text-4xl">Want to access Eventora OS?</h2>
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-[#B8C6E2]">{ACCESS_MESSAGE}</p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link href="/request-access"><Button variant="gold" size="lg" className="bg-[#3478F6] hover:bg-[#4A8AFF]">Request access <ArrowRight size={16} /></Button></Link>
+              <Link href="/book-demo"><Button variant="outline" size="lg" className="border-white/25 bg-white/10 text-white hover:border-white/40 hover:bg-white/20">Book a demo</Button></Link>
+            </div>
+            <div className="mx-auto mt-10 max-w-md border-t border-white/10 pt-8">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9CC0FF]">Talk to us directly</p>
+              <p className="mt-3 text-lg font-semibold text-white"><a href={`tel:${SITE.phoneTel}`} className="hover:underline">{SITE.phoneDisplay}</a></p>
+              <p className="mt-1 break-all text-sm text-[#B8C6E2]"><a href={`mailto:${SITE.email}`} className="hover:underline">{SITE.email}</a></p>
+              <ContactButtons onDark className="mt-5 justify-center" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <PublicFooter />
     </div>
   );
 }

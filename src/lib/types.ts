@@ -51,6 +51,11 @@ export type PaymentMethod = 'upi' | 'cash' | 'bank';
 export type PaymentKind = 'advance' | 'full';
 export type QuotePayment = { id: string; amount: number; method: PaymentMethod; kind: PaymentKind; paidAt: string; note?: string; by?: string };
 
+/** What the event cost the business to run (kept inside the bill's pricing data, so no database change is needed). */
+export type CostCategory = 'food' | 'decor' | 'staff' | 'vendor' | 'venue' | 'transport' | 'other';
+/** `estimated` = what you planned to spend; `amount` = what you actually spent (0 while it is only an estimate). `paid: false` = still to be paid to the vendor. */
+export type QuoteCost = { id: string; category: CostCategory; label: string; amount: number; estimated?: number; paid?: boolean; note?: string };
+
 export type QuotePricing = {
   foodPerPlate: number;
   subtotal: number;
@@ -78,6 +83,8 @@ export type QuotePricing = {
   advanceAmount?: number;
   balanceDue?: number;
   payments?: QuotePayment[];
+  /** owner-only: money spent to deliver this event; used for the profit figures */
+  costs?: QuoteCost[];
 };
 
 /** 'draft' = a customer filled the public enquiry link; no services or price yet. Saving it from the bill form turns it into 'new'. */
@@ -225,7 +232,20 @@ export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'closed';
 export type RequestPayload = Record<string, any>;
 export type OwnerRequest = { id: string; kind: RequestKind; status: RequestStatus; subject: string; message: string; payload: RequestPayload; createdAt: string; decidedAt: string | null; note: string };
 export type PlatformRequest = OwnerRequest & { tenantId: string; business: string; ownerEmail: string | null; phone: string; amount: number; branchLimit: number; branchesUsed: number; periodEnd: string | null; subStatus: string | null };
-export type Lead = { id: string; createdAt: string; name: string; business: string; phone: string; email: string; message: string; status: 'new' | 'contacted' | 'done' };
+export type LeadStatus = 'new' | 'contacted' | 'demo_scheduled' | 'demo_completed' | 'approved' | 'rejected' | 'activated';
+export type Lead = {
+  id: string; createdAt: string; updatedAt: string; name: string; business: string; phone: string; email: string; message: string; status: LeadStatus;
+  businessType: string; location: string; city: string; state: string; followUpAt: string | null; assignedTo: string; source: string; lastContactAt: string | null;
+};
+export type LeadEvent = { id: string; createdAt: string; actor: string; kind: 'created' | 'status' | 'note' | 'call' | 'follow_up' | 'assigned' | 'demo' | 'converted'; detail: string };
+export type LeadFunnel = { total: number; contacted: number; demo: number; approved: number; activated: number };
+export type AccessRequestInput = { business: string; name: string; phone: string; businessType: string; location: string; city: string; state: string; email: string; message: string; website: string };
+export type DemoStatus = 'pending' | 'accepted' | 'rescheduled' | 'rejected' | 'completed';
+export type DemoRequest = {
+  id: string; createdAt: string; business: string; name: string; phone: string; email: string; businessType: string; mode: 'online' | 'in_person';
+  preferredDate: string; preferredTime: string; message: string; status: DemoStatus; scheduledDate: string | null; scheduledTime: string | null; adminNotes: string; leadId: string | null;
+};
+export type DemoInput = { business: string; name: string; phone: string; email: string; businessType: string; mode: 'online' | 'in_person'; date: string; time: string; message: string; website: string };
 export type InboxCounts = { requests: number; leads: number };
 
 /** Who receives a message. segment: expiring_7 | expiring_30 | expired | due | trial | paid | multi_branch */

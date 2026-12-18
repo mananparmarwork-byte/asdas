@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { ArrowLeft, CalendarCheck, ClipboardList, Eye, FileText, Globe, Loader2, MessageCircle, Pencil, Phone, Plus, Search, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, ClipboardList, Eye, FileText, Globe, MessageCircle, MoreHorizontal, Pencil, Phone, Plus, Search, Trash2, Undo2 } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, EmptyState, Input, Spinner, useUi } from '@/components/ui';
 import { PaymentBadge, StatusBadge } from '@/components/PaymentBadge';
+import { Menu } from '@/components/Menu';
 import { PaymentPanel } from '@/components/PaymentPanel';
+import { CostPanel } from '@/components/CostPanel';
 import { ALL, branchName, useBranchScope } from '@/lib/branch';
+import { quoteProfit } from '@/lib/profit';
 import { useBusiness, useDeleteQuote, usePayment, usePermissions, useQuote, useQuotes, useSession, useSetStatus } from '@/lib/api';
 import { fmtDate, formatEventDates, inr, num, cn } from '@/lib/format';
 import { durationText, findConflicts, scheduleLines, timeText } from '@/lib/booking';
@@ -23,6 +26,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 function QuoteList() {
   const { data: quotes = [], isLoading, error } = useQuotes();
   const { branches, multi, scope } = useBranchScope();
+  const { isAdmin: owner } = useSession();
   /* a small branch label on each bill, only when the business has several branches and the owner is looking at all of them */
   const branchTag = (id?: string) => (multi && scope === ALL ? branchName(branches, id) : '');
   const [filter, setFilter] = useState<Filter>('all');
@@ -79,7 +83,7 @@ function QuoteList() {
                       <td className="px-5 py-3.5 text-text-secondary">{formatEventDates(quoteDates(q.customer))}</td>
                       <td className="px-5 py-3.5 text-right font-semibold text-text tabular">{q.status === 'draft' ? <span className="font-normal text-text-disabled">—</span> : inr(q.pricing.grandTotal)}</td>
                       <td className={cn('px-5 py-3.5 text-right tabular', p.balance > 0 ? 'text-warning' : 'text-success')}>{q.status === 'draft' ? <span className="text-text-disabled">—</span> : inr(p.balance)}</td>
-                      <td className="px-5 py-3.5">{q.status === 'draft' ? <span className="text-xs text-text-secondary">Waiting for your call</span> : <PaymentBadge state={p.state} />}</td>
+                      <td className="px-5 py-3.5">{q.status === 'draft' ? <span className="text-xs text-text-secondary">Waiting for your call</span> : <span className="inline-flex flex-wrap items-center gap-1.5"><PaymentBadge state={p.state} />{owner && q.status === 'confirmed' && quoteProfit(q).low && <Badge tone="error">Low margin</Badge>}</span>}</td>
                       <td className="px-5 py-3.5"><StatusBadge status={q.status} /></td>
                     </tr>
                   );
@@ -168,16 +172,20 @@ function Detail({ reference }: { reference: string }) {
           <div className="mt-2 flex flex-wrap items-center gap-3"><h2 className="font-display text-3xl font-semibold text-text">{customer.name}</h2><StatusBadge status={quote.status} /><PaymentBadge state={pay.state} /></div>
           <p className="mt-1 text-sm text-text-secondary"><span className="font-mono text-gold">{quote.reference}</span> · {customer.eventType} · created {fmtDate(quote.createdAt)}</p>
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {draft && canEdit && <Link href={`/admin/edit/${encodeURIComponent(quote.reference)}`}><Button variant="gold"><ClipboardList size={15} /> Complete quotation</Button></Link>}
           {draft && <a href={`tel:${customer.mobile}`}><Button variant="outline"><Phone size={15} /> Call</Button></a>}
           {!draft && canBook && <Button variant={booked ? 'soft' : 'gold'} onClick={toggleBooked} disabled={setStatus.isPending}>{booked ? <><Undo2 size={15} /> Release booking</> : <><CalendarCheck size={15} /> Mark as booked</>}</Button>}
           {!draft && canEdit && <Link href={`/admin/edit/${encodeURIComponent(quote.reference)}`}><Button variant="outline"><Pencil size={15} /> Edit</Button></Link>}
-          {!draft && <Button variant="outline" onClick={() => pdf('quotation')} disabled={busy !== null}><Eye size={15} /> Preview quotation</Button>}
-          {!draft && <Button variant="outline" onClick={() => pdf('invoice')} disabled={busy !== null}><Eye size={15} /> Preview invoice</Button>}
-          {!draft && <Button variant="outline" onClick={() => pdf('quotation')} disabled={busy !== null}><MessageCircle size={15} /> Send PDF on WhatsApp</Button>}
-          <Button variant="ghost" onClick={wa} aria-label="Open WhatsApp chat"><MessageCircle size={15} /></Button>
-          {canDelete && <Button variant="danger" onClick={remove} aria-label="Delete bill"><Trash2 size={15} /></Button>}
+          {!draft && <Menu label="Documents" icon={<FileText size={15} />} items={[
+            { label: 'Preview quotation', icon: <Eye size={15} />, onClick: () => pdf('quotation'), disabled: busy !== null },
+            { label: 'Preview invoice', icon: <Eye size={15} />, onClick: () => pdf('invoice'), disabled: busy !== null },
+            { label: 'Send PDF on WhatsApp', icon: <MessageCircle size={15} />, onClick: () => pdf('quotation'), disabled: busy !== null, divider: true },
+          ]} />}
+          <Menu iconOnly ariaLabel="More actions" icon={<MoreHorizontal size={17} />} variant="ghost" items={[
+            { label: 'Chat on WhatsApp', icon: <MessageCircle size={15} />, onClick: wa },
+            { label: 'Delete bill', icon: <Trash2 size={15} />, onClick: remove, danger: true, hidden: !canDelete, divider: true },
+          ]} />
         </div>
       </div>
 
@@ -229,6 +237,7 @@ function Detail({ reference }: { reference: string }) {
               </div>
             </div>
           </Card>}
+          {!draft && isAdmin && <CostPanel quote={quote} />}
         </div>
         {!draft && <PaymentPanel quote={quote} />}
       </div>

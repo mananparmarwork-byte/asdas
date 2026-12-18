@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getBackend } from './backend';
-import type { BillingQuote, Invoice, InvoicePatch, InvoiceSettings, RequestPayload, Audience, Campaign, InboxCounts, Lead, MessageRule, MessageTemplate, CustomRuleInput, PlatformBranch, NewOwner, NotificationFeed, OwnerRequest, PaymentInfo, PlatformConfig, PlatformRequest, Preset, PublicContact, RequestKind, TenantMeta } from './types';
+import type { BillingQuote, Invoice, InvoicePatch, InvoiceSettings, RequestPayload, Audience, Campaign, InboxCounts, Lead, LeadStatus, LeadEvent, LeadFunnel, AccessRequestInput, DemoRequest, DemoInput, MessageRule, MessageTemplate, CustomRuleInput, PlatformBranch, NewOwner, NotificationFeed, OwnerRequest, PaymentInfo, PlatformConfig, PlatformRequest, Preset, PublicContact, RequestKind, TenantMeta } from './types';
 
 const be = () => getBackend();
 
@@ -56,16 +56,22 @@ export function usePublicContact() {
   return { ...q, contact: q.data ?? { whatsapp: '', phone: '', email: '' } };
 }
 export const submitLead = (v: { name: string; business: string; phone: string; email: string; message: string }) => be().submitLead(v);
+export const submitAccessRequest = (v: AccessRequestInput) => be().submitAccessRequest(v);
+export const submitDemo = (v: DemoInput) => be().submitDemo(v);
+export const demoTakenSlots = (date: string) => be().demoTakenSlots(date);
 
 /* ----------------------------------------------------- software owner --- */
 function refreshPlatformExt(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of [['platform-requests'], ['platform-leads'], ['inbox-counts'], ['tenant-meta'], ['platform-branches'], ['platform-campaigns'], ['platform-templates'], ['platform-rules'], ['platform-config'],
+  for (const k of [['platform-requests'], ['platform-leads'], ['platform-demos'], ['lead-history'], ['lead-funnel'], ['inbox-counts'], ['tenant-meta'], ['platform-branches'], ['platform-campaigns'], ['platform-templates'], ['platform-rules'], ['platform-config'],
     ['platform-invoices'], ['invoice-settings'], ['platform-subs'], ['platform-dashboard'], ['tenants'], ['platform-payments']]) void qc.invalidateQueries({ queryKey: k });
 }
 export function usePlatformConfig(enabled = true) { return useQuery<PlatformConfig>({ queryKey: ['platform-config'], queryFn: () => be().platformGetConfig(), enabled, retry: false }); }
 export function useInboxCounts(enabled = true) { return useQuery<InboxCounts>({ queryKey: ['inbox-counts'], queryFn: () => be().platformInboxCounts(), enabled, retry: false, refetchInterval: 60_000 }); }
 export function usePlatformRequests(status?: string) { return useQuery<PlatformRequest[]>({ queryKey: ['platform-requests', status ?? ''], queryFn: () => be().platformListRequests(status), retry: false }); }
 export function usePlatformLeads() { return useQuery<Lead[]>({ queryKey: ['platform-leads'], queryFn: () => be().platformListLeads(), retry: false }); }
+export function usePlatformDemos() { return useQuery<DemoRequest[]>({ queryKey: ['platform-demos'], queryFn: () => be().platformListDemos(), retry: false }); }
+export function useLeadHistory(id: string | null) { return useQuery<LeadEvent[]>({ queryKey: ['lead-history', id], queryFn: () => be().platformLeadHistory(id as string), enabled: Boolean(id), retry: false }); }
+export function useLeadFunnel() { return useQuery<LeadFunnel>({ queryKey: ['lead-funnel'], queryFn: () => be().platformLeadFunnel(), retry: false }); }
 export function useTenantMeta() { return useQuery<TenantMeta[]>({ queryKey: ['tenant-meta'], queryFn: () => be().platformTenantMeta(), retry: false, staleTime: 30_000 }); }
 export function usePlatformCampaigns() { return useQuery<Campaign[]>({ queryKey: ['platform-campaigns'], queryFn: () => be().platformListCampaigns(), retry: false }); }
 export function usePlatformTemplates() { return useQuery<MessageTemplate[]>({ queryKey: ['platform-templates'], queryFn: () => be().platformListTemplates(), retry: false }); }
@@ -86,7 +92,11 @@ export function usePlatformExt() {
     decide: useMutation({ mutationFn: (v: Parameters<ReturnType<typeof getBackend>['platformDecideRequest']>[0]) => be().platformDecideRequest(v), onSuccess: done }),
     setBranchLimit: useMutation({ mutationFn: (v: { tenantId: string; limit: number }) => be().platformSetBranchLimit(v.tenantId, v.limit), onSuccess: done }),
     updateTenant: useMutation({ mutationFn: (v: { tenantId: string; name: string; businessType: string; phone: string }) => be().platformUpdateTenant(v), onSuccess: done }),
-    setLead: useMutation({ mutationFn: (v: { id: string; status: 'new' | 'contacted' | 'done' | 'delete' }) => be().platformSetLead(v.id, v.status), onSuccess: done }),
+    setLead: useMutation({ mutationFn: (v: { id: string; status: LeadStatus | 'delete' }) => be().platformSetLead(v.id, v.status), onSuccess: done }),
+    updateLead: useMutation({ mutationFn: (v: { id: string; patch: { followUpAt?: string | null; assignedTo?: string } }) => be().platformUpdateLead(v.id, v.patch), onSuccess: done }),
+    addLeadEvent: useMutation({ mutationFn: (v: { id: string; kind: 'note' | 'call'; text: string }) => be().platformAddLeadEvent(v.id, v.kind, v.text), onSuccess: done }),
+    updateDemo: useMutation({ mutationFn: (v: { id: string; patch: { status?: string; scheduledDate?: string; scheduledTime?: string; adminNotes?: string } }) => be().platformUpdateDemo(v.id, v.patch), onSuccess: done }),
+    demoToLead: useMutation({ mutationFn: (id: string) => be().platformDemoToLead(id), onSuccess: done }),
     send: useMutation({ mutationFn: (v: Parameters<ReturnType<typeof getBackend>['platformSendMessage']>[0]) => be().platformSendMessage(v), onSuccess: done }),
     saveTemplate: useMutation({ mutationFn: (v: { id?: string; name: string; title: string; body: string; kind: string }) => be().platformSaveTemplate(v), onSuccess: done }),
     deleteTemplate: useMutation({ mutationFn: (id: string) => be().platformDeleteTemplate(id), onSuccess: done }),

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { BillingQuote, Invoice, InvoicePatch, InvoiceSettings, RequestPayload, Audience, AppNotification, BranchInfo, Campaign, InboxCounts, Lead, MessageRule, MessageTemplate, CustomRuleInput, PlatformBranch, NewOwner, NewOwnerResult, NotificationFeed, OwnerRequest, PaymentInfo, PlatformConfig, PlatformRequest, Preset, PublicContact, RequestKind, SendResult, TenantMeta } from './types';
+import type { BillingQuote, Invoice, InvoicePatch, InvoiceSettings, RequestPayload, Audience, AppNotification, BranchInfo, Campaign, InboxCounts, Lead, LeadStatus, LeadEvent, LeadFunnel, AccessRequestInput, DemoRequest, DemoInput, MessageRule, MessageTemplate, CustomRuleInput, PlatformBranch, NewOwner, NewOwnerResult, NotificationFeed, OwnerRequest, PaymentInfo, PlatformConfig, PlatformRequest, Preset, PublicContact, RequestKind, SendResult, TenantMeta } from './types';
 
 /**
  * Everything added for: manual access (add owners), messages & automation, requests, multi-branch and saved custom items.
@@ -39,7 +39,18 @@ export interface SaasExt {
   platformUpdateTenant(v: { tenantId: string; name: string; businessType: string; phone: string }): Promise<void>;
   platformInboxCounts(): Promise<InboxCounts>;
   platformListLeads(): Promise<Lead[]>;
-  platformSetLead(id: string, status: 'new' | 'contacted' | 'done' | 'delete'): Promise<void>;
+  platformSetLead(id: string, status: LeadStatus | 'delete'): Promise<void>;
+  /* access requests, lead CRM and demo booking (needs supabase/25-access-requests-leads-demos.sql) */
+  submitAccessRequest(v: AccessRequestInput): Promise<void>;
+  submitDemo(v: DemoInput): Promise<void>;
+  demoTakenSlots(date: string): Promise<string[]>;
+  platformUpdateLead(id: string, patch: { followUpAt?: string | null; assignedTo?: string }): Promise<void>;
+  platformAddLeadEvent(id: string, kind: 'note' | 'call', text: string): Promise<void>;
+  platformLeadHistory(id: string): Promise<LeadEvent[]>;
+  platformLeadFunnel(): Promise<LeadFunnel>;
+  platformListDemos(): Promise<DemoRequest[]>;
+  platformUpdateDemo(id: string, patch: { status?: string; scheduledDate?: string; scheduledTime?: string; adminNotes?: string }): Promise<void>;
+  platformDemoToLead(id: string): Promise<string>;
   platformPreviewMessage(v: { title: string; body: string; audience: Audience }): Promise<SendResult['recipients']>;
   platformSendMessage(v: { title: string; body: string; kind: string; channels: string[]; audience: Audience; url?: string; label: string }): Promise<SendResult>;
   platformListCampaigns(): Promise<Campaign[]>;
@@ -158,6 +169,24 @@ export function makeSaasExt(client: SupabaseClient): SaasExt {
     async platformInboxCounts() { const d = await rpc<InboxCounts | null>('platform_inbox_counts'); return { requests: Number(d?.requests) || 0, leads: Number(d?.leads) || 0 }; },
     async platformListLeads() { return (await rpc<Lead[] | null>('platform_list_leads')) ?? []; },
     async platformSetLead(id, status) { await rpc('platform_set_lead', { p_id: id, p_status: status }); },
+
+    /* ---- access requests, lead CRM, demos ---- */
+    async submitAccessRequest(v) {
+      await rpc('submit_access_request', { p_business: v.business, p_name: v.name, p_phone: v.phone, p_business_type: v.businessType, p_location: v.location, p_city: v.city, p_state: v.state, p_email: v.email, p_message: v.message, p_website: v.website });
+      void flushLeadEmails(client);
+    },
+    async submitDemo(v) {
+      await rpc('submit_demo_request', { p_business: v.business, p_name: v.name, p_phone: v.phone, p_email: v.email, p_business_type: v.businessType, p_mode: v.mode, p_date: v.date, p_time: v.time, p_message: v.message, p_website: v.website });
+      void flushLeadEmails(client);
+    },
+    async demoTakenSlots(date) { const { data, error } = await client.rpc('demo_taken_slots', { p_date: date }); return error || !Array.isArray(data) ? [] : (data as string[]); },
+    async platformUpdateLead(id, patch) { await rpc('platform_update_lead', { p_id: id, p_patch: patch }); },
+    async platformAddLeadEvent(id, kind, text) { await rpc('platform_add_lead_event', { p_id: id, p_kind: kind, p_text: text }); },
+    async platformLeadHistory(id) { return (await rpc<LeadEvent[] | null>('platform_lead_history', { p_id: id })) ?? []; },
+    async platformLeadFunnel() { const d = await rpc<Partial<LeadFunnel> | null>('platform_lead_funnel'); return { total: Number(d?.total) || 0, contacted: Number(d?.contacted) || 0, demo: Number(d?.demo) || 0, approved: Number(d?.approved) || 0, activated: Number(d?.activated) || 0 }; },
+    async platformListDemos() { return (await rpc<DemoRequest[] | null>('platform_list_demos')) ?? []; },
+    async platformUpdateDemo(id, patch) { await rpc('platform_update_demo', { p_id: id, p_patch: patch }); },
+    async platformDemoToLead(id) { return String(await rpc<string>('platform_demo_to_lead', { p_id: id })); },
     async platformPreviewMessage(v) { return (await rpc<SendResult['recipients'] | null>('platform_preview_message', { p_title: v.title, p_body: v.body, p_audience: v.audience })) ?? []; },
     async platformSendMessage(v) {
       return rpc<SendResult>('platform_send_message', { p_title: v.title, p_body: v.body, p_kind: v.kind, p_channels: v.channels, p_audience: v.audience, p_url: v.url ?? null, p_label: v.label });
@@ -181,8 +210,14 @@ export function makeSaasExt(client: SupabaseClient): SaasExt {
   };
 }
 
+/** Asks the e-mail function to send the alert / acknowledgement e-mails that the database just queued. Never blocks or fails the form:
+ *  if e-mail is not set up yet, the request is still saved and shows in the admin dashboard. */
+async function flushLeadEmails(client: SupabaseClient) {
+  try { await client.functions.invoke('send-lead-emails', { body: {} }); } catch { /* e-mail is optional */ }
+}
+
 /** The Hostinger (PHP) version is a single business: none of the above exists there. */
-const EXT_KEYS = ['listBranches', 'saveBranch', 'setStaffBranch', 'getPresets', 'savePresets', 'myNotifications', 'markNotificationsRead', 'createRequest', 'billingQuote', 'myInvoices', 'platformListInvoices', 'platformUpdateInvoice', 'platformGetInvoiceSettings', 'platformSaveInvoiceSettings', 'myRequests', 'getPaymentInfo', 'publicContact', 'submitLead', 'platformGetConfig', 'platformSaveConfig', 'platformListRequests', 'platformDecideRequest', 'platformSetBranchLimit', 'platformTenantMeta', 'platformUpdateTenant', 'platformInboxCounts', 'platformListLeads', 'platformSetLead', 'platformPreviewMessage', 'platformSendMessage', 'platformListCampaigns', 'platformListTemplates', 'platformSaveTemplate', 'platformDeleteTemplate', 'platformListRules', 'platformSaveRule', 'platformSaveCustomRule', 'platformDeleteRule', 'platformListBranches', 'platformDeleteBranch', 'platformRunAuto', 'platformAddOwner', 'platformResetOwnerPassword', 'platformSendEmails'];
+const EXT_KEYS = ['listBranches', 'saveBranch', 'setStaffBranch', 'getPresets', 'savePresets', 'myNotifications', 'markNotificationsRead', 'createRequest', 'billingQuote', 'myInvoices', 'platformListInvoices', 'platformUpdateInvoice', 'platformGetInvoiceSettings', 'platformSaveInvoiceSettings', 'myRequests', 'getPaymentInfo', 'publicContact', 'submitLead', 'platformGetConfig', 'platformSaveConfig', 'platformListRequests', 'platformDecideRequest', 'platformSetBranchLimit', 'platformTenantMeta', 'platformUpdateTenant', 'platformInboxCounts', 'platformListLeads', 'platformSetLead', 'submitAccessRequest', 'submitDemo', 'demoTakenSlots', 'platformUpdateLead', 'platformAddLeadEvent', 'platformLeadHistory', 'platformLeadFunnel', 'platformListDemos', 'platformUpdateDemo', 'platformDemoToLead', 'platformPreviewMessage', 'platformSendMessage', 'platformListCampaigns', 'platformListTemplates', 'platformSaveTemplate', 'platformDeleteTemplate', 'platformListRules', 'platformSaveRule', 'platformSaveCustomRule', 'platformDeleteRule', 'platformListBranches', 'platformDeleteBranch', 'platformRunAuto', 'platformAddOwner', 'platformResetOwnerPassword', 'platformSendEmails'];
 const unsupportedCall = (name: string) => async () => {
   if (name === 'listBranches') return { branches: [], limit: 1, activeCount: 0, myBranchId: null };
   if (name === 'getPresets' || name === 'myRequests' || name === 'myInvoices') return [];

@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Redirect, useLocation } from 'wouter';
+import { LegalLinks } from '@/components/LegalLinks';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CalendarCheck, Eye, EyeOff, FileText, ShieldCheck, Wallet } from 'lucide-react';
 import { Brand } from '@/components/Logo';
 import { Button, Field, Input } from '@/components/ui';
+import { ContactStrip } from '@/components/PublicChrome';
 import { keys, signIn, signOut, useSession, verifyMfa } from '@/lib/api';
 import { MfaRequiredError } from '@/lib/backend';
 import type { Session } from '@/lib/types';
@@ -105,8 +107,14 @@ export function Login() {
             <Button type="submit" variant="gold" size="lg" className="mt-6 w-full" loading={busy}>{busy ? 'Please wait…' : factorId ? 'Verify and sign in' : 'Sign in'}</Button>
             {factorId && <button type="button" onClick={() => void cancelMfa()} className="mt-4 w-full text-center text-xs text-text-secondary hover:text-gold">Cancel and go back</button>}
           </form>
-          <p className="mt-4 text-center text-xs text-text-disabled">New business? <Link href="/request-access" className="text-gold hover:underline">Request access</Link>. Eventora creates your owner login for you. Employees: your owner creates your login.</p>
+          <div className="mt-5 rounded-2xl border border-border bg-surface/70 p-4 text-center">
+            <p className="text-sm font-semibold text-text">New to Eventora OS?</p>
+            <p className="mt-1 text-xs leading-relaxed text-text-secondary">Accounts are created by our team after you contact us. Employees: your business owner creates your login.</p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2"><Link href="/request-access"><Button variant="gold" size="sm">Request access</Button></Link><Link href="/book-demo"><Button variant="outline" size="sm">Book a demo</Button></Link></div>
+          </div>
+          <ContactStrip className="mt-3" />
           <Link href="/" className="mt-4 flex items-center justify-center gap-2 text-sm text-text-secondary hover:text-gold"><ArrowLeft size={14} /> Back to home</Link>
+          <LegalLinks className="mt-4 text-[11px] text-text-disabled" />
         </div>
       </section>
     </main>
