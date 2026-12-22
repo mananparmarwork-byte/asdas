@@ -1,5 +1,5 @@
 import { Link } from 'wouter';
-import { AlertTriangle, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Brand } from '@/components/Logo';
 import { LEGAL } from '@/lib/legalInfo';
 import { LEGAL_LINKS, LegalLinks } from '@/components/LegalLinks';
@@ -10,7 +10,12 @@ export { LEGAL_LINKS, LegalLinks };
 type Section = { h: string; p: (string | string[])[] };
 type Doc = { title: string; intro: string; sections: Section[] };
 
-const L = LEGAL;
+const L = {
+  ...LEGAL,
+  company: LEGAL.company || 'Eventora OS',
+  grievanceName: LEGAL.grievanceName || 'our Grievance Contact',
+};
+const COURTS = LEGAL.jurisdiction ? `Courts at ${LEGAL.jurisdiction}` : 'Courts in Gujarat, India';
 
 const DOCS: Record<string, Doc> = {
   terms: {
@@ -26,18 +31,18 @@ const DOCS: Record<string, Doc> = {
       { h: '7. Availability and changes', p: ['We work to keep the service available but cannot promise uninterrupted operation. We may improve or change features and will give reasonable notice of material changes.'] },
       { h: '8. Liability', p: ['To the extent permitted by law, Eventora is not liable for indirect or consequential loss, or loss of business or profit. Our total liability for any claim is limited to the fees you paid in the 12 months before the claim.'] },
       { h: '9. Ending the agreement', p: ['You may stop using Eventora at any time. We may suspend accounts that breach these terms or are unpaid. On request we will help you export your data before deletion, subject to legal retention duties.'] },
-      { h: '10. Governing law', p: [`These terms are governed by the laws of India. Courts at ${L.jurisdiction} have jurisdiction, subject to any mandatory consumer rights.`, `Questions: ${L.email}. ${L.address}.`] },
+      { h: '10. Governing law', p: [`These terms are governed by the laws of India. ${COURTS} have jurisdiction, subject to any mandatory consumer rights.`, `Questions: ${L.email}.${L.address ? ` Address: ${L.address}.` : ''}`] },
     ],
   },
   privacy: {
     title: 'Privacy Policy',
-    intro: `${L.company} respects your privacy. This policy explains what personal data Eventora OS handles and your choices. It is written with India\u2019s Digital Personal Data Protection Act, 2023 and the Information Technology Act, 2000 in mind; it is a draft and has not been certified as compliant.`,
+    intro: `${L.company} respects your privacy. This policy explains what personal data Eventora OS handles and your choices. It is written with India\u2019s Digital Personal Data Protection Act, 2023 and the Information Technology Act, 2000 in mind.`,
     sections: [
       { h: '1. Who is responsible', p: ['For the business and customer data a business enters into Eventora (for example its enquiries and bills), that business decides why and how the data is used; Eventora processes it on the business\u2019s behalf (see the Data Processing Policy).', 'For account, billing and security data about the people who use Eventora, Eventora decides how it is used.'] },
       { h: '2. Data we handle', p: ['Account data: name, e-mail address, role, business and branch, login and security events.', 'Business data you enter: customer names, mobile numbers, e-mail addresses, event details, quotations, payments, expenses, staff and settings. Never put information in Eventora that you have no right to store.', 'Access request and demo data: if you use the Request Access or Book a Demo forms on our website, we collect your business name, contact person, mobile number, email address, business type, location, city, state and your description or preferred demo time. We use it only to contact you about Eventora OS, to schedule demos, and to decide whether to set up a workspace. Submitting a form does not create an account.',
       'Subscription data: plan, payment records and invoices.', 'Technical data: device and browser information, sign-in time and activity logs kept for security and auditing.'] },
       { h: '3. Why we use it', p: ['To provide and secure the service, bill for it, send service messages (such as reminders you set up and plan notices), prevent misuse, and meet legal duties. We do not sell personal data and do not use it for advertising.'] },
-      { h: '4. Who else sees it', p: ['Infrastructure and service providers that run Eventora (database and hosting, e-mail delivery, payment processing). They may process data only to provide their service to us.', 'Authorities, where the law requires it.', `Primary data hosting region: ${L.hostingRegion}.`] },
+      { h: '4. Who else sees it', p: ['Infrastructure and service providers that run Eventora (database and hosting, e-mail delivery, payment processing). They may process data only to provide their service to us.', 'Authorities, where the law requires it.', ...(L.hostingRegion ? [`Primary data hosting region: ${L.hostingRegion}.`] : [])] },
       { h: '5. Keeping data safe', p: ['Each business\u2019s data is separated from other businesses by database access rules; sign-in supports two-step verification; sessions end after inactivity; important actions are recorded in an activity log. No system is perfectly secure. We will report cyber security incidents and tell affected people and authorities of a personal data breach as the law requires, including the CERT-In directions that apply to us.'] },
       { h: '6. How long we keep it', p: ['While your account is active and for as long afterwards as needed for legal, tax and dispute purposes, then it is deleted or anonymised. Activity logs follow the retention period the business owner chooses in Settings.', 'Access requests and demo requests that do not lead to an account are kept only as long as needed to follow up with you and are deleted or anonymised on request.'] },
       { h: '7. Your rights', p: ['You may ask to access, correct, update or erase your personal data, to withdraw consent where processing is based on it, to nominate someone to exercise your rights, and to complain about how your data is handled.', 'If your data was entered by a business (for example you are a customer of a venue), please contact that business first; we will help it respond.', `Contact: ${L.grievanceName}, ${L.grievanceEmail}. We aim to reply within 30 days, and you may also approach the Data Protection Board of India where the law provides.`] },
@@ -84,7 +89,7 @@ const DOCS: Record<string, Doc> = {
   },
   refund: {
     title: 'Refund & Cancellation Policy',
-    intro: 'This policy explains cancelling a plan and when a refund may be given. It is a draft and does not limit any rights you have under applicable consumer law.',
+    intro: 'This policy explains cancelling a plan and when a refund may be given. It does not limit any rights you have under applicable consumer law.',
     sections: [
       { h: '1. Cancelling', p: ['You may ask to cancel at any time by writing to us. Cancellation stops renewal; you keep access until the end of the period you have paid for, unless we agree otherwise in writing.'] },
       { h: '2. Refunds', p: ['Because access is activated manually for your business, any refund is decided case by case and agreed with you in writing. Examples where we will normally refund: you were charged twice, you paid but access was never activated, or we are unable to provide the service you paid for.', 'Refunds for periods already used are not normally given unless the law or our written agreement with you says otherwise.'] },
@@ -101,32 +106,35 @@ const DOCS: Record<string, Doc> = {
       { h: 'Existing customers', p: ['Business owners can send a support message from inside Eventora OS (Billing or Messages). Employees should contact their business owner first. For sign-in problems, ask your owner to reset your password or contact us.'] },
       { h: 'Privacy and data requests', p: [`To access, correct or delete personal data, or to raise a privacy concern, write to ${L.grievanceName} at ${L.grievanceEmail}.`] },
       { h: 'Security issues', p: [`If you believe your account or data has been affected by a security problem, tell us immediately at ${L.email} or ${L.phone}.`] },
-      { h: 'Address', p: [L.address] },
+      ...(L.address ? [{ h: 'Address', p: [L.address] }] : []),
     ],
   },
 };
 
 export function Legal({ doc }: { doc: string }) {
-  const d = DOCS[doc] ?? DOCS.terms;
-  const draft = /^\[/.test(L.company) || /^\[/.test(L.email);
+  const id = DOCS[doc] ? doc : 'terms';
+  const d = DOCS[id];
   return (
-    <div className="min-h-dvh bg-page text-text">
-      <header className="border-b border-border bg-surface"><div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4"><Link href="/"><Brand /></Link><Link href="/" className="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-gold"><ArrowLeft size={14} /> Home</Link></div></header>
-      <main className="mx-auto max-w-3xl px-4 py-10">
-        <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Legal documents">
-          {LEGAL_LINKS.map((l) => <Link key={l.id} href={`/legal/${l.id}`} className={`rounded-xl px-3.5 py-2 text-sm font-medium ${DOCS[doc] && doc === l.id || (!DOCS[doc] && l.id === 'terms') ? 'bg-gold text-text-on-gold' : 'border border-border bg-surface text-text-secondary hover:text-text'}`}>{l.label}</Link>)}
-        </div>
-        <h1 className="font-display text-3xl font-semibold">{d.title}</h1>
-        <p className="mt-1 text-xs text-text-secondary">Last updated {L.updated}</p>
-        {draft && <p className="mt-4 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-bg px-4 py-3 text-xs text-text"><AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" /><span><strong>Draft.</strong> The owner must fill in the business details in <code>src/lib/legalInfo.ts</code> and have a qualified lawyer review this text before it is published.</span></p>}
-        <p className="mt-5 text-sm leading-relaxed text-text-secondary">{d.intro}</p>
-        {d.sections.map((s) => (
-          <section key={s.h} className="mt-7">
-            <h2 className="text-lg font-semibold">{s.h}</h2>
-            {s.p.map((x, i) => <p key={i} className="mt-2 text-sm leading-relaxed text-text-secondary">{x}</p>)}
-          </section>
-        ))}
-      </main>
+    <div className="min-h-dvh bg-white text-[#0B1730]">
+      <header className="sidebar-dark border-b-2 border-[#D2A456] bg-[#091326]">
+        <div className="mx-auto flex h-[68px] max-w-5xl items-center justify-between px-5"><Link href="/" aria-label="Eventora OS home"><Brand onDark subtitle="Venue & event operations" /></Link><Link href="/" className="inline-flex items-center gap-1.5 text-[13px] text-[#AAB8CC] hover:text-white"><ArrowLeft size={14} /> Home</Link></div>
+      </header>
+      <div className="mx-auto grid max-w-5xl gap-8 px-5 py-10 md:grid-cols-[200px_minmax(0,1fr)] md:gap-14">
+        <nav className="flex flex-wrap content-start gap-x-4 gap-y-1 self-start md:sticky md:top-6 md:flex-col" aria-label="Legal documents">
+          {LEGAL_LINKS.map((l) => <Link key={l.id} href={`/legal/${l.id}`} aria-current={l.id === id ? 'page' : undefined} className={`border-l-2 py-1 pl-3 text-[13px] ${l.id === id ? 'border-[#D2A456] font-semibold text-[#0B1730]' : 'border-transparent text-[#56657f] hover:text-[#0B1730]'}`}>{l.label}</Link>)}
+        </nav>
+        <main className="max-w-[68ch] text-[13.5px] leading-[1.75] text-[#43516b]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#0B1730]">{d.title}</h1>
+          <p className="mt-1 border-b border-[#E5EAF1] pb-4 text-xs">Last updated: {L.updated}</p>
+          <p className="mt-5">{d.intro}</p>
+          {d.sections.map((s) => (
+            <section key={s.h} className="mt-5">
+              <h2 className="text-[14px] font-semibold text-[#0B1730]">{s.h}</h2>
+              {s.p.map((x, i) => <p key={i} className="mt-1.5">{x}</p>)}
+            </section>
+          ))}
+        </main>
+      </div>
       <PublicFooter />
     </div>
   );

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, FileDown, Pencil, Plus, Trash2, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, Input, Select, useUi } from './ui';
+import { ExpensePresets } from './ExpensePresets';
 import { usePdfPreview } from './PdfPreview';
 import { useBusiness, useSubscription, useUpdatePricing } from '@/lib/api';
 import { cn, inr } from '@/lib/format';
@@ -117,6 +118,7 @@ export function CostPanel({ quote }: { quote: Quote }) {
 
         <div className="space-y-2.5 rounded-xl bg-input/60 p-3.5">
           <p className="text-xs font-semibold text-text">Add an expense</p>
+          <ExpensePresets storeKey={business.name} onPick={(x) => { setCategory(x.category); setLabel(x.name); setEstimated(x.amount ? String(x.amount) : ''); }} />
           <Select value={category} onChange={(e) => setCategory(e.target.value as CostCategory)} aria-label="Expense type" className="h-10">{COST_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>
           <Input className="h-10" placeholder="What for? (e.g. Caterer advance)" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Expense description" />
           <div className="grid grid-cols-2 gap-2">

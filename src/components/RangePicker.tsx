@@ -8,8 +8,8 @@ const GRANS: { id: Gran; label: string }[] = [{ id: 'auto', label: 'Auto' }, { i
 const dateBox = 'h-10 w-[9.5rem] rounded-xl border border-border bg-input px-3 text-sm text-text hover:border-steel-blue/70 focus:border-gold focus:outline-none';
 
 /** Choose the period (today, last 30 days, a month, your own dates...) and, optionally, how it is grouped (daily / weekly / monthly). */
-export function RangePicker({ value, onChange, earliest, grouping = true, className }: { value: RangeState; onChange: (v: RangeState) => void; earliest?: string; grouping?: boolean; className?: string }) {
-  const r = resolveRange(value, earliest);
+export function RangePicker({ value, onChange, earliest, latest, grouping = true, className }: { value: RangeState; onChange: (v: RangeState) => void; earliest?: string; latest?: string; grouping?: boolean; className?: string }) {
+  const r = resolveRange(value, earliest, latest);
   const set = (patch: Partial<RangeState>) => onChange({ ...value, ...patch });
   const onPreset = (preset: Preset) => (preset === 'custom' ? set({ preset, from: value.from || r.from, to: value.to || r.to }) : set({ preset }));
   return (

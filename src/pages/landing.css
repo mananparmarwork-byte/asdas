@@ -1,0 +1,23 @@
+.lp{--navy:#0B1730;--deep:#091326;--royal:#1D3765;--gd:#D2A456;--sky:#5B9CF5;--cool:#F4F6FA;--slate:#263750;--silver:#AAB8CC;--pale:#E8F1FF;--ok:#16A085;background:#fff;color:var(--navy)}
+.lp section{scroll-margin-top:76px;padding:88px 20px}
+.lp .wrap{max-width:1140px;margin:auto}
+.lp h1,.lp h2{font-weight:650;letter-spacing:-.025em;line-height:1.1}
+.lp h1{font-size:clamp(2.3rem,5.4vw,3.9rem)}.lp h2{font-size:clamp(1.8rem,3.4vw,2.6rem)}
+.lp .dark{background:linear-gradient(140deg,var(--deep),var(--navy) 55%,var(--royal));color:#fff}
+.lp .gold{color:var(--gd)}.lp .muted{color:#56657f}.lp .dark .muted{color:var(--silver)}
+.lp .btn{display:inline-block;padding:13px 22px;border-radius:8px;font-weight:600;font-size:14px;background:var(--sky);color:var(--deep);transition:transform .2s,box-shadow .2s}
+.lp .btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px #5b9cf555}
+.lp .btn.line{background:transparent;color:#fff;border:1px solid #d2a45688}
+.lp .two{display:grid;gap:48px;align-items:center}
+@media(min-width:960px){.lp .two{grid-template-columns:1fr 1.15fr}.lp .flip>:first-child{order:2}}
+.lp .two>*{min-width:0}
+.lp .win{background:#fff;color:var(--navy);border:1px solid #d9e0ec;border-radius:14px;box-shadow:0 28px 60px #0913262b;overflow:hidden}
+.lp .bar{background:var(--navy);color:#fff;padding:11px 16px;font-size:12px;display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid var(--gd)}
+.lp .row{display:flex;justify-content:space-between;gap:12px;background:var(--cool);border-radius:8px;padding:10px 12px;font-size:13px;animation:lpin .5s ease both}
+.lp .row.hot{background:var(--pale);box-shadow:inset 3px 0 var(--sky)}
+.lp .toast{background:var(--ok);color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;animation:lpin .5s ease both}
+.lp .in{animation:lpin .7s ease both}
+@keyframes lpin{from{opacity:0;transform:translateY(10px)}}
+.lp .link{height:2px;flex:1;min-width:20px;background:repeating-linear-gradient(90deg,var(--gd) 0 8px,transparent 8px 14px);animation:lpflow 1.2s linear infinite}
+@keyframes lpflow{to{background-position:14px 0}}
+@media(prefers-reduced-motion:reduce){.lp *{animation:none!important;transition:none!important}}

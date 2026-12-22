@@ -22,6 +22,7 @@ import { Quotes } from '@/pages/admin/Quotes';
 import { CalendarPage } from '@/pages/admin/CalendarPage';
 import { CatalogPage } from '@/pages/admin/CatalogPage';
 import { Reports } from '@/pages/admin/Reports';
+import { PnL } from '@/pages/admin/PnL';
 import { SettingsPage } from '@/pages/admin/SettingsPage';
 import { ActivityPage } from '@/pages/admin/ActivityPage';
 
@@ -120,6 +121,7 @@ export default function App() {
             <Route path="/admin/messages"><AdminLayout ownerOnly><MessagesPage /></AdminLayout></Route>
             <Route path="/admin/platform"><AdminLayout platformOnly><PlatformPage /></AdminLayout></Route>
             <Route path="/admin/activity"><AdminLayout ownerOnly><ActivityPage /></AdminLayout></Route>
+            <Route path="/admin/pnl"><AdminLayout ownerOnly><PnL /></AdminLayout></Route>
             <Route path="/admin/reports"><AdminLayout ownerOnly><Reports /></AdminLayout></Route>
             <Route path="/admin/settings"><AdminLayout ownerOnly><SettingsPage /></AdminLayout></Route>
             <Route path="/admin/:rest*"><Redirect to="/admin" /></Route>

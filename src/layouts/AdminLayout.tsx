@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, Redirect, useLocation } from 'wouter';
-import { AlertTriangle, BarChart3, Bell, Building2, CalendarDays, ChevronDown, ChevronsLeft, ChevronsRight, CreditCard, Eye, FileClock, FilePlus2, FileText, Layers, LayoutDashboard, LogOut, Menu, Plus, Settings, ShieldCheck, UserCircle, X } from 'lucide-react';
+import { AlertTriangle, BarChart3, Bell, Building2, CalendarDays, ChevronDown, ChevronsLeft, ChevronsRight, CreditCard, Eye, FileClock, FilePlus2, FileText, Layers, LayoutDashboard, LogOut, Menu, Plus, Settings, ShieldCheck, UserCircle, X, PiggyBank } from 'lucide-react';
 import { platformViewEnd } from '@/lib/dataTools';
 import { Brand } from '@/components/Logo';
 import { BranchSwitcher } from '@/components/BranchSwitcher';
@@ -25,6 +25,7 @@ const NAV: NavItem[] = [
   { href: '/admin/new', label: 'New bill', icon: FilePlus2, staffOnly: true, group: 'Workspace' },
   { href: '/admin/quotes', label: 'Quotations', staffLabel: 'Bills & payments', icon: FileText, group: 'Workspace' },
   { href: '/admin/calendar', label: 'Calendar', icon: CalendarDays, group: 'Workspace' },
+  { href: '/admin/pnl', label: 'P&L', icon: PiggyBank, owner: true, group: 'Workspace' },
   { href: '/admin/reports', label: 'Reports', icon: BarChart3, owner: true, group: 'Workspace' },
   // ---- inside the Settings menu ----
   { href: '/admin/catalog', label: 'Catalog & prices', icon: Layers, owner: true, group: 'Workspace', sub: true },
@@ -39,7 +40,7 @@ const NAV: NavItem[] = [
 
 const TITLES: [string, string][] = [
   ['/admin/new', 'New quotation'], ['/admin/edit', 'Edit quotation'], ['/admin/quotes', 'Quotations'], ['/admin/calendar', 'Calendar'], ['/admin/activity', 'Activity'],
-  ['/admin/catalog', 'Catalog'], ['/admin/billing', 'Plan & subscription'], ['/admin/branches', 'Branches'], ['/admin/messages', 'Messages'], ['/admin/account', 'My account'], ['/admin/platform', 'Super admin'], ['/admin/reports', 'Reports'], ['/admin/settings', 'Settings'], ['/admin', 'Dashboard'],
+  ['/admin/catalog', 'Catalog'], ['/admin/billing', 'Plan & subscription'], ['/admin/branches', 'Branches'], ['/admin/messages', 'Messages'], ['/admin/account', 'My account'], ['/admin/platform', 'Super admin'], ['/admin/reports', 'Reports'], ['/admin/pnl', 'Profit & Loss'], ['/admin/settings', 'Settings'], ['/admin', 'Dashboard'],
 ];
 
 const IDLE_MINUTES = 30;

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { ArrowLeft, CalendarCheck, ClipboardList, Eye, FileText, Globe, MessageCircle, MoreHorizontal, Pencil, Phone, Plus, Search, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, ClipboardList, Eye, FileText, Globe, MessageCircle, MoreHorizontal, Pencil, Phone, Plus, Search, Trash2, Undo2, PiggyBank } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, EmptyState, Input, Spinner, useUi } from '@/components/ui';
 import { PaymentBadge, StatusBadge } from '@/components/PaymentBadge';
 import { Menu } from '@/components/Menu';
@@ -14,7 +14,7 @@ import { durationText, findConflicts, scheduleLines, timeText } from '@/lib/book
 import { discountLabel, quoteAdvance, quoteDates, quotePaymentState } from '@/lib/pricing';
 import { whatsappLink } from '@/lib/settings';
 import type { Quote } from '@/lib/types';
-import { billFileName, buildBillBlob } from '@/pdf/generate';
+import { billFileName, buildBillBlob, buildEventPnLBlob } from '@/pdf/generate';
 import { usePdfPreview } from '@/components/PdfPreview';
 import type { BillKind } from '@/pdf/BillDocument';
 
@@ -110,6 +110,7 @@ function QuoteList() {
 }
 
 function Detail({ reference }: { reference: string }) {
+  const [showPnl, setShowPnl] = useState(false);
   const { toast, confirm } = useUi();
   const [, navigate] = useLocation();
   const { data: quote, isLoading } = useQuote(reference);
@@ -155,6 +156,8 @@ function Detail({ reference }: { reference: string }) {
     whatsapp: { mobile: customer.mobile, message: pdfMessage(kind) },
   });
 
+  const pnlPdf = () => openPreview({ title: `Event P&L ${quote.reference}`, eyebrow: customer.name, filename: `Event-PnL-${quote.reference}.pdf`, build: () => buildEventPnLBlob(quote, business) });
+
   const remove = async () => {
     if (!(await confirm({ title: `Delete bill ${quote.reference}?`, text: isAdmin ? 'This permanently removes the quotation and its payment history. The deletion is recorded in Activity.' : 'This removes the quotation and its payment history. The owner will see this in the activity log, and the bill number will not be used again.', confirmLabel: 'Delete bill', danger: true }))) return;
     del.mutate(quote, { onSuccess: () => { toast('Bill deleted.', 'info'); navigate('/admin/quotes'); }, onError: (e) => toast(e.message, 'error') });
@@ -177,9 +180,11 @@ function Detail({ reference }: { reference: string }) {
           {draft && <a href={`tel:${customer.mobile}`}><Button variant="outline"><Phone size={15} /> Call</Button></a>}
           {!draft && canBook && <Button variant={booked ? 'soft' : 'gold'} onClick={toggleBooked} disabled={setStatus.isPending}>{booked ? <><Undo2 size={15} /> Release booking</> : <><CalendarCheck size={15} /> Mark as booked</>}</Button>}
           {!draft && canEdit && <Link href={`/admin/edit/${encodeURIComponent(quote.reference)}`}><Button variant="outline"><Pencil size={15} /> Edit</Button></Link>}
+          {!draft && isAdmin && <Button variant={showPnl ? 'soft' : 'outline'} onClick={() => setShowPnl(!showPnl)} aria-expanded={showPnl}><PiggyBank size={15} /> {showPnl ? 'Hide P&L' : 'Expenses & P&L'}</Button>}
           {!draft && <Menu label="Documents" icon={<FileText size={15} />} items={[
             { label: 'Preview quotation', icon: <Eye size={15} />, onClick: () => pdf('quotation'), disabled: busy !== null },
             { label: 'Preview invoice', icon: <Eye size={15} />, onClick: () => pdf('invoice'), disabled: busy !== null },
+            { label: 'Preview P&L PDF', icon: <Eye size={15} />, onClick: pnlPdf, hidden: !isAdmin },
             { label: 'Send PDF on WhatsApp', icon: <MessageCircle size={15} />, onClick: () => pdf('quotation'), disabled: busy !== null, divider: true },
           ]} />}
           <Menu iconOnly ariaLabel="More actions" icon={<MoreHorizontal size={17} />} variant="ghost" items={[
@@ -191,6 +196,7 @@ function Detail({ reference }: { reference: string }) {
 
       <div className={cn('grid gap-6', !draft && 'xl:grid-cols-[1fr_420px]')}>
         <div className="min-w-0 space-y-6">
+          {!draft && isAdmin && showPnl && <CostPanel quote={quote} />}
           {draft && (
             <Card className="border-gold/30">
               <div className="flex items-start gap-3 p-5">
@@ -237,7 +243,6 @@ function Detail({ reference }: { reference: string }) {
               </div>
             </div>
           </Card>}
-          {!draft && isAdmin && <CostPanel quote={quote} />}
         </div>
         {!draft && <PaymentPanel quote={quote} />}
       </div>

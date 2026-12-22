@@ -23,6 +23,21 @@ const weekStart = (iso: string) => { const d = parse(iso); d.setDate(d.getDate()
 /** Local calendar date of any ISO date or timestamp. */
 export const dayOf = (iso: string) => (iso.length === 10 ? iso : localISODate(new Date(iso)));
 
+/** First and last event day across bills, so event-date views can include upcoming events. */
+export function eventSpan(quotes: { customer: { eventDate?: string; eventDates?: string[] } }[]) {
+  const d = quotes.map((q) => q.customer.eventDates?.[0] ?? q.customer.eventDate ?? '').filter(Boolean).sort();
+  return { first: d[0], last: d[d.length - 1] };
+}
+
+/** With `latest` set (event-date views), periods also cover upcoming events. */
+function ahead(s: RangeState, latest?: string): { from?: string; to?: string } {
+  if (!latest) return {};
+  const t = todayISO();
+  if (s.preset === 'month') return { to: localISODate(new Date(Number(t.slice(0, 4)), Number(t.slice(5, 7)), 0)) };
+  if (s.preset === 'year') return { to: `${t.slice(0, 4)}-12-31` };
+  return ['3m', '6m', '12m', 'all'].includes(s.preset) && latest > t ? { to: latest } : {};
+}
+
 function bounds(s: RangeState, earliest?: string): { from: string; to: string } {
   const today = todayISO();
   const first = (n: number) => { const d = parse(today); d.setMonth(d.getMonth() - (n - 1), 1); return localISODate(d); };
@@ -73,8 +88,8 @@ export function bucketKey(iso: string, gran: 'day' | 'week' | 'month') {
   return gran === 'day' ? d : gran === 'week' ? weekStart(d) : d.slice(0, 7);
 }
 
-export function resolveRange(s: RangeState, earliest?: string): Resolved {
-  const { from, to } = bounds(s, earliest);
+export function resolveRange(s: RangeState, earliest?: string, latest?: string): Resolved {
+  const { from, to } = { ...bounds(s, earliest), ...ahead(s, latest) };
   const days = diffDays(from, to) + 1;
   let gran: 'day' | 'week' | 'month' = s.gran === 'auto' ? (days <= 31 ? 'day' : days <= 120 ? 'week' : 'month') : s.gran;
   if (gran === 'day' && days > 92) gran = 'week';      // keep charts readable

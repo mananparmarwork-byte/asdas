@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, BellRing, Download, Eye, FileSpreadsheet, Mail, MessageCircle, Phone, Printer } from 'lucide-react';
+import { ProfitSection } from '@/components/ProfitSection';
 import { Menu } from '@/components/Menu';
 import { Badge, Button, Card, CardHeader, EmptyState, Modal, Select, Spinner, useUi } from '@/components/ui';
 import { RangePicker } from '@/components/RangePicker';
@@ -11,7 +12,7 @@ import { dueInfo, dueMessage, emailDueLink, whatsappDueLink } from '@/lib/dues';
 import type { Quote } from '@/lib/types';
 import { useBranchScope } from '@/lib/branch';
 import { formatEventDates, inr, inrCompact } from '@/lib/format';
-import { dayOf, inPeriod, loadRange, resolveRange, saveRange, type RangeState } from '@/lib/range';
+import { dayOf, eventSpan, inPeriod, loadRange, resolveRange, saveRange, type RangeState } from '@/lib/range';
 import { earliestDate } from '@/lib/stats';
 import { quoteDates, quotePaymentState } from '@/lib/pricing';
 import { buildProfitReportBlob, buildReportBlob, saveBlob } from '@/pdf/generate';
@@ -25,17 +26,19 @@ export function Reports() {
   const { business } = useBusiness();
   const { toast } = useUi();
   const [range, setRange] = useState<RangeState>(() => loadRange('reports'));
-  const [basis, setBasis] = useState<'event' | 'created'>('event');
+  const [order, setOrder] = useState<'new' | 'old'>('new');
   const [busy, setBusy] = useState(false);
   const [payFilter, setPayFilter] = useState<PayFilter>('all');
   const [sendOpen, setSendOpen] = useState(false);
-  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: 'date', dir: 1 });
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: 'date', dir: -1 });
   const { payment: paySettings } = usePayment();
   const logActivity = useLogActivity();
   const { isAdmin } = useSession();
 
-  const r = useMemo(() => resolveRange(range, earliestDate(quotes)), [range, quotes]);
-  const rows = useMemo(() => quotes.filter((q) => q.status !== 'draft').filter((q) => inPeriod(basis === 'event' ? quoteDates(q.customer)[0] ?? dayOf(q.createdAt) : q.createdAt, r)).filter((q) => { const d = dueInfo(q); return payFilter === 'all' || (payFilter === 'paid' ? d.isPaid : d.isUnpaid); }), [quotes, r, basis, payFilter]);
+  const span = useMemo(() => eventSpan(quotes), [quotes]);
+  const earliest = [earliestDate(quotes), span.first].filter(Boolean).sort()[0];
+  const r = useMemo(() => resolveRange(range, earliest, span.last), [range, earliest, span.last]);
+  const rows = useMemo(() => quotes.filter((q) => q.status !== 'draft').filter((q) => inPeriod(quoteDates(q.customer)[0] ?? dayOf(q.createdAt), r)).filter((q) => { const d = dueInfo(q); return payFilter === 'all' || (payFilter === 'paid' ? d.isPaid : d.isUnpaid); }), [quotes, r, payFilter]);
   const sorted = useMemo(() => {
     const val = (q: Quote): string | number => {
       const p = quotePaymentState(q.pricing);
@@ -88,8 +91,8 @@ export function Reports() {
       </div>
 
       <Card className="flex flex-wrap items-center gap-3 p-4">
-        <RangePicker value={range} onChange={(v) => { setRange(v); saveRange('reports', v); }} earliest={earliestDate(quotes)} grouping={false} />
-        <Select value={basis} onChange={(e) => setBasis(e.target.value as 'event' | 'created')} className="h-10 w-52" aria-label="Count bills by"><option value="event">By event date</option><option value="created">By date bill was made</option></Select>
+        <RangePicker value={range} onChange={(v) => { setRange(v); saveRange('reports', v); }} earliest={earliest} latest={span.last} grouping={false} />
+        <Select value={order} onChange={(e) => { const v = e.target.value as 'new' | 'old'; setOrder(v); setSort({ key: 'date', dir: v === 'new' ? -1 : 1 }); }} className="h-10 w-52" aria-label="Sort by event date"><option value="new">Newest first</option><option value="old">Oldest first</option></Select>
         <div className="flex gap-1 rounded-xl border border-border bg-surface p-1" role="group" aria-label="Payment status">
           {([['all', 'All'], ['paid', 'Paid'], ['unpaid', 'Unpaid']] as const).map(([id, l]) => <button key={id} type="button" onClick={() => setPayFilter(id)} className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${payFilter === id ? 'bg-gold text-text-on-gold' : 'text-text-secondary hover:text-text'}`}>{l}</button>)}
         </div>
@@ -100,6 +103,8 @@ export function Reports() {
           <Card key={l} className="p-5"><p className="text-xs text-text-secondary">{l}</p><p className={`mt-1 text-2xl font-semibold tabular ${l === 'Net profit (booked)' ? (profit.net < 0 ? 'text-error' : 'text-success') : 'text-text'}`}>{v}</p></Card>
         ))}
       </div>
+
+      {isAdmin && <ProfitSection quotes={rows} period={r} />}
 
       <Card>
         <CardHeader title={title} subtitle={`${rows.length} record${rows.length === 1 ? '' : 's'}`} />
