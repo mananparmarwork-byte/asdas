@@ -1,17 +1,16 @@
 @import "tailwindcss";
 
-/* Eventora OS — Midnight Navy + Electric Blue.
-   The token names are unchanged on purpose: "gold" now means Electric Blue, "obsidian" means Midnight Navy. */
+/* Eventora OS — Midnight Navy + Metallic Gold premium brand system. */
 @theme {
-  --color-brand: #101D35;
-  --color-obsidian: #101D35;
-  --color-gold: #3478F6;
-  --color-gold-hover: #2A66DB;
-  --color-ivory: #F5F7FB;
-  --color-steel-blue: #9FB3D1;
+  --color-brand: #091326;
+  --color-obsidian: #07172B;
+  --color-gold: #E7B64F;
+  --color-gold-hover: #D2A044;
+  --color-ivory: #F4F6FA;
+  --color-steel-blue: #AAB8CC;
 
   --color-page: #F5F7FB;
-  --color-sidebar: #101D35;
+  --color-sidebar: #091326;
   --color-surface: #FFFFFF;
   --color-surface-hover: #F1F4F9;
   --color-input: #FFFFFF;
@@ -20,7 +19,7 @@
   --color-text: #172B4D;
   --color-text-secondary: #64748B;
   --color-text-disabled: #7C8BA1;
-  --color-text-on-gold: #FFFFFF;
+  --color-text-on-gold: #091326;
 
   --color-success: #16A36A;
   --color-warning: #E9A23B;
@@ -43,7 +42,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 * { border-color: var(--color-border); }
-::selection { background: rgba(52, 120, 246, 0.22); }
+::selection { background: rgba(231, 182, 79, 0.28); }
 :focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
 input[type="date"], input[type="time"] { color-scheme: light; }
 input::placeholder, textarea::placeholder { color: var(--color-text-disabled); }
@@ -53,7 +52,7 @@ select option { background: #FFFFFF; color: #172B4D; }
 * { scrollbar-width: thin; scrollbar-color: #CBD5E3 transparent; }
 
 .tabular { font-variant-numeric: tabular-nums; }
-.gold-rule { height: 1px; background: linear-gradient(90deg, transparent, rgba(52,120,246,.45), transparent); }
+.gold-rule { height: 1px; background: linear-gradient(90deg, transparent, rgba(231,182,79,.65), transparent); }
 
 /* Everything inside a navy area (sidebar, dark panels) uses these values, so the same classes work on dark. */
 .sidebar-dark {
@@ -63,13 +62,13 @@ select option { background: #FFFFFF; color: #172B4D; }
   --color-surface: #1D2D4B;
   --color-surface-hover: #243759;
   --color-border: #2A3C5E;
-  --color-gold: #6AA2FF;
+  --color-gold: #E7B64F;
   color: var(--color-text);
 }
 
-.card-glow { box-shadow: 0 1px 2px rgba(16, 29, 53, .04), 0 8px 24px rgba(16, 29, 53, .05); }
+.card-glow { box-shadow: 0 1px 2px rgba(7, 23, 43, .04), 0 8px 24px rgba(7, 23, 43, .06); }
 .lift { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
-.lift:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(16, 29, 53, .10); border-color: rgba(52, 120, 246, .35); }
+.lift:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(16, 29, 53, .10); border-color: rgba(231, 182, 79, .42); }
 
 /* ---- motion. Entrance animations use fill-mode "backwards" (never both/forwards): a leftover transform on a parent
         would trap position:fixed pop-ups (clock, dialogs) inside it. The page container animation is opacity only. ---- */
@@ -111,3 +110,9 @@ select option { background: #FFFFFF; color: #172B4D; }
   .sidebar-dark .skeleton { background: #1D2D4B; }
   .lift, .lift:hover { transition: none; transform: none; }
 }
+
+/* Premium Eventora OS surfaces and focus states */
+.sidebar-dark { background: linear-gradient(180deg, #091326 0%, #07172B 100%); }
+.sidebar-dark a[aria-current], .sidebar-dark a[aria-current="page"] { box-shadow: inset 0 0 0 1px rgba(231,182,79,.12); }
+button, a { -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: reduce) { html:focus-within { scroll-behavior: auto; } }

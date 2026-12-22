@@ -7,16 +7,24 @@ function useSteps(count: number) {
   const [step, setStep] = useState(still ? count - 1 : 0);
   const [seen, setSeen] = useState(false);
   const [paused, setPaused] = useState(still);
+  const [pageVisible, setPageVisible] = useState(typeof document === 'undefined' || !document.hidden);
   useEffect(() => {
-    const o = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.25 });
-    if (ref.current) o.observe(ref.current);
-    return () => o.disconnect();
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === 'undefined') { setSeen(true); return; }
+    const observer = new IntersectionObserver(([entry]) => setSeen(entry.isIntersecting), { threshold: 0.2, rootMargin: '80px 0px' });
+    observer.observe(node);
+    return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (!seen || paused) return;
-    const t = setInterval(() => setStep((s) => (s + 1) % count), 2200);
-    return () => clearInterval(t);
-  }, [seen, paused, count]);
+    const update = () => setPageVisible(!document.hidden);
+    document.addEventListener('visibilitychange', update);
+    return () => document.removeEventListener('visibilitychange', update);
+  }, []);
+  useEffect(() => {
+    if (!seen || paused || !pageVisible || still) return;
+    const timer = window.setInterval(() => setStep((current) => (current + 1) % count), 2600);
+    return () => window.clearInterval(timer);
+  }, [seen, paused, pageVisible, still, count]);
   return { ref, step, paused, pick: (i: number) => { setStep(i); setPaused(true); }, toggle: () => setPaused((p) => !p) };
 }
 
@@ -49,24 +57,24 @@ export const DEMOS: Demo[] = [
 export function Workflow({ demo, flip }: { demo: Demo; flip: boolean }) {
   const { ref, step, paused, pick, toggle } = useSteps(demo.steps.length);
   return (
-    <div ref={ref} className={`two py-12 ${flip ? 'flip' : ''}`}>
+    <div ref={ref} className={`workflow-demo two py-12 ${flip ? 'flip' : ''}`}>
       <div>
         <h3 className="text-2xl font-semibold">{demo.title}</h3>
         <p className="muted mt-3 max-w-md leading-relaxed">{demo.text}</p>
         <ol className="mt-6 space-y-1">
           {demo.steps.map((s, i) => (
-            <li key={s}><button type="button" onClick={() => pick(i)} aria-current={i === step ? 'step' : undefined} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm font-medium" style={{ background: i === step ? '#E8F1FF' : undefined }}>
+            <li key={s}><button type="button" onClick={() => pick(i)} aria-current={i === step ? 'step' : undefined} className="workflow-step flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm font-medium" style={{ background: i === step ? '#E8F1FF' : undefined }}>
               <span className="grid size-6 place-items-center rounded-full text-xs" style={{ background: i <= step ? '#0B1730' : '#F4F6FA', color: i <= step ? '#D2A456' : '#56657f' }}>{i + 1}</span>{s}
             </button></li>
           ))}
         </ol>
         <button type="button" onClick={toggle} className="muted mt-2 px-2 text-xs underline">{paused ? 'Play demo' : 'Pause demo'}</button>
       </div>
-      <div className="win">
+      <div className="win workflow-window" aria-live="polite">
         <div className="bar"><b>{demo.screen}</b><span style={{ color: '#AAB8CC' }}>Sample data</span></div>
         <div className="min-h-[300px] space-y-2 p-4">
           {demo.extra?.(step)}
-          {demo.rows.slice(0, step + 1).map(([a, b], i) => <div key={a} className={`row ${i === step ? 'hot' : ''}`}><span>{a}</span><b className="shrink-0">{b}</b></div>)}
+          {demo.rows.slice(0, step + 1).map(([a, b], i) => <div key={a} className={`row workflow-row ${i === step ? 'hot' : ''}`}><span>{a}</span><b className="shrink-0">{b}</b></div>)}
           {step === demo.steps.length - 1 && <div className="toast">✓ {demo.done}</div>}
         </div>
       </div>
