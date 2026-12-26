@@ -18,6 +18,8 @@ export function MyTasks() {
     people: check(await db().from('branch_people').select('*')) as Person[],
     tasks: check(await db().from('branch_tasks').select('*').is('done_at', null).lte('notify_at', new Date().toISOString()).order('due_at', { nullsFirst: true })) as Task[],
   }) });
+  const enquiries = useQuery({ queryKey: ['my-enquiries', uid], enabled: Boolean(uid), refetchInterval: 30_000, retry: false,
+    queryFn: async () => check(await db().rpc('team_enquiries')) as { reference: string; name: string; mobile: string; event_type: string; event_date: string }[] });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['my-tasks'] });
   const attempt = async (job: () => Promise<unknown>, ok?: string) => { try { await job(); if (ok) toast(ok); refresh(); } catch (e) { toast((e as Error).message, 'error'); } };
 
@@ -57,6 +59,13 @@ export function MyTasks() {
         ))}
         {!tasks.some((t) => t.person_id === me?.id) && <li className="px-5 py-4 text-sm text-text-secondary">Nothing to do right now.</li>}
       </ul></Card>
+    {me?.can_manage && (
+      <Card><CardHeader title="New enquiries" />
+        <ul className="divide-y divide-border/60">
+          {(enquiries.data ?? []).map((e) => <li key={e.reference} className="flex items-center gap-3 px-5 py-3 text-sm"><span className="min-w-0 flex-1"><strong className="block text-text">{e.name}</strong><span className="text-xs text-text-secondary">{e.event_type} · {e.event_date}</span></span><a className="font-semibold text-gold" href={tel(e.mobile)}>Call</a></li>)}
+          {!enquiries.data?.length && <li className="px-5 py-4 text-sm text-text-secondary">No new enquiries.</li>}
+        </ul></Card>
+    )}
     {me?.can_manage && (
       <Card><CardHeader title="My team" /><div className="space-y-4 p-5">
         <ul>{team.filter((p) => p.id !== me.id).map((p) => (

@@ -12,12 +12,12 @@ Deno.serve(async (req) => {
   const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
   webpush.setVapidDetails(env('VAPID_SUBJECT'), env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'));
 
-  const push = async (users: string[], title: string, body: string) => {
+  const push = async (users: string[], title: string, body: string, url = './#/my-tasks') => {
     if (!users.length) return 0;
     const { data } = await admin.from('push_subs').select('*').in('user_id', users);
     let sent = 0;
     for (const s of data ?? []) {
-      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title, body })); sent++; }
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title, body, url })); sent++; }
       catch (e) { if ([404, 410].includes((e as { statusCode?: number }).statusCode ?? 0)) await admin.from('push_subs').delete().eq('endpoint', s.endpoint); }
     }
     return sent;
@@ -37,6 +37,11 @@ Deno.serve(async (req) => {
     if (error) return json({ error: error.message }, 500);
     const { data } = await admin.from('branch_tasks').select('id').is('sent_at', null).is('done_at', null).not('person_id', 'is', null).lte('notify_at', new Date().toISOString()).limit(200);
     for (const t of data ?? []) await sendTask(t.id);
+    const { error: autoErr } = await admin.rpc('run_auto_notifications');
+    if (autoErr) console.error(autoErr.message);
+    const { data: notes, error: noteErr } = await admin.rpc('pending_pushes');
+    if (noteErr) return json({ error: noteErr.message }, 500);
+    for (const n of notes ?? []) await push(n.users ?? [], n.title, n.body ?? '', n.url);
     return json({ ok: true, checked: data?.length ?? 0 });
   }
 
