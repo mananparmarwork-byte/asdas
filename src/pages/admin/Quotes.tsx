@@ -180,7 +180,7 @@ function Detail({ reference }: { reference: string }) {
           {draft && <a href={`tel:${customer.mobile}`}><Button variant="outline"><Phone size={15} /> Call</Button></a>}
           {!draft && canBook && <Button variant={booked ? 'soft' : 'gold'} onClick={toggleBooked} disabled={setStatus.isPending}>{booked ? <><Undo2 size={15} /> Release booking</> : <><CalendarCheck size={15} /> Mark as booked</>}</Button>}
           {!draft && canEdit && <Link href={`/admin/edit/${encodeURIComponent(quote.reference)}`}><Button variant="outline"><Pencil size={15} /> Edit</Button></Link>}
-          {!draft && isAdmin && <Button variant={showPnl ? 'soft' : 'outline'} onClick={() => setShowPnl(!showPnl)} aria-expanded={showPnl}><PiggyBank size={15} /> {showPnl ? 'Hide P&L' : 'Expenses & P&L'}</Button>}
+          {!draft && (isAdmin || permissions.staffCosts) && <Button variant={showPnl ? 'soft' : 'outline'} onClick={() => setShowPnl(!showPnl)} aria-expanded={showPnl}><PiggyBank size={15} /> {showPnl ? 'Hide expenses' : isAdmin || permissions.staffPnl ? 'Expenses & P&L' : 'Add expenses'}</Button>}
           {!draft && <Menu label="Documents" icon={<FileText size={15} />} items={[
             { label: 'Preview quotation', icon: <Eye size={15} />, onClick: () => pdf('quotation'), disabled: busy !== null },
             { label: 'Preview invoice', icon: <Eye size={15} />, onClick: () => pdf('invoice'), disabled: busy !== null },
@@ -196,7 +196,7 @@ function Detail({ reference }: { reference: string }) {
 
       <div className={cn('grid gap-6', !draft && 'xl:grid-cols-[1fr_420px]')}>
         <div className="min-w-0 space-y-6">
-          {!draft && isAdmin && showPnl && <CostPanel quote={quote} />}
+          {!draft && (isAdmin || permissions.staffCosts) && showPnl && <CostPanel quote={quote} hideProfit={!isAdmin && !permissions.staffPnl} />}
           {draft && (
             <Card className="border-gold/30">
               <div className="flex items-start gap-3 p-5">

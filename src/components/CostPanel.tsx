@@ -13,7 +13,7 @@ import type { CostCategory, Quote, QuoteCost } from '@/lib/types';
 const money = (v: string) => Math.round((Number(v) || 0) * 100) / 100;
 
 /** Owner-only card on a bill: estimated vs actual expenses, who is still to be paid, and the profit that is left. */
-export function CostPanel({ quote }: { quote: Quote }) {
+export function CostPanel({ quote, hideProfit = false }: { quote: Quote; hideProfit?: boolean }) {
   const { toast, confirm } = useUi();
   const mutation = useUpdatePricing();
   const { writable } = useSubscription();
@@ -59,8 +59,9 @@ export function CostPanel({ quote }: { quote: Quote }) {
   return (
     <Card>
       {previewElement}
-      <CardHeader title="Expenses & profit" subtitle="Only you (the owner) can see this" action={<Button size="sm" variant="outline" onClick={pdf}><FileDown size={14} /> P&L PDF</Button>} />
+      {hideProfit ? <CardHeader title="Expenses" subtitle="Amounts to pay to others" /> : <CardHeader title="Expenses & profit" subtitle="Only you (the owner) can see this" action={<Button size="sm" variant="outline" onClick={pdf}><FileDown size={14} /> P&L PDF</Button>} />}
       <div className="space-y-5 p-5">
+        {!hideProfit && (
         <div className={cn('rounded-2xl p-4', loss ? 'bg-error-bg' : 'bg-success-bg')}>
           <div className="flex items-end justify-between gap-3">
             <div>
@@ -80,9 +81,10 @@ export function CostPanel({ quote }: { quote: Quote }) {
             {guests > 0 && p.costs > 0 && <div className="flex justify-between text-xs text-text-secondary"><dt>Cost per guest · you charge</dt><dd className="tabular">{inr(p.costs / guests)} · {inr(p.revenue / guests)}</dd></div>}
           </dl>
         </div>
+        )}
 
-        {p.low && <p className="rounded-xl bg-error-bg px-3.5 py-2.5 text-xs font-medium text-error">Low margin: this event keeps less than {LOW_MARGIN}% of what you charged. Check your prices or costs.</p>}
-        {!p.hasCosts && <p className="rounded-xl bg-warning-bg px-3.5 py-2.5 text-xs text-text">No expenses added yet, so the profit above is the full bill amount. Add what you plan to spend, then the actual amounts.</p>}
+        {!hideProfit && p.low && <p className="rounded-xl bg-error-bg px-3.5 py-2.5 text-xs font-medium text-error">Low margin: this event keeps less than {LOW_MARGIN}% of what you charged. Check your prices or costs.</p>}
+        {!hideProfit && !p.hasCosts && <p className="rounded-xl bg-warning-bg px-3.5 py-2.5 text-xs text-text">No expenses added yet, so the profit above is the full bill amount. Add what you plan to spend, then the actual amounts.</p>}
 
         {costs.length > 0 && (
           <ul className="divide-y divide-border/60 rounded-xl border border-border">

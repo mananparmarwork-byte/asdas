@@ -19,7 +19,7 @@ type Errors = Partial<Record<keyof Form, string>>;
  * It is the same "Event details" form as the bill form, but without bill number, GST and PAN, and without any prices.
  * Every submission becomes ONE new draft bill (its own bill number) in that business's Quotations → Drafts.
  */
-export function Enquiry({ slug }: { slug: string }) {
+export function Enquiry({ slug, branch }: { slug: string; branch?: string }) {
   const info = useEnquiryInfo(slug);
   const submit = useSubmitEnquiry(slug);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -31,6 +31,10 @@ export function Enquiry({ slug }: { slug: string }) {
   const set = (k: keyof Form, v: string) => { setForm((f) => ({ ...f, [k]: v })); if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined })); };
 
   const data = info.data;
+  const [picked, setPicked] = useState('');
+  const branches = data?.branches ?? [];
+  const locked = branches.find((b) => b.id === branch);
+  const choose = !branch && data?.oneLink !== false && branches.length > 1;
   const dates = parseEventDates(form.eventDate);
   const slotsForDates: EventSlots = Object.fromEntries(dates.map((d) => [d, normalizeRange(slots[d])]));
 
@@ -59,6 +63,7 @@ export function Enquiry({ slug }: { slug: string }) {
   const onSubmit = (ev: FormEvent) => {
     ev.preventDefault();
     if (submit.isPending || !validate()) return;
+    if (choose && !picked) { setProblem('Please choose a branch.'); return; }
     setProblem('');
     const slotOut: EventSlots = {};
     dates.forEach((d) => { if (isRangeComplete(slotsForDates[d]) && isRangeValid(slotsForDates[d])) slotOut[d] = slotsForDates[d]; });
@@ -68,6 +73,7 @@ export function Enquiry({ slug }: { slug: string }) {
         eventType: form.eventType === 'Other' ? form.otherEventType.trim() : form.eventType,
         guests: Number(form.guests), dates, slots: slotOut,
         website: form.website,
+        branchId: branch || picked || undefined,
       },
       { onSuccess: (r) => setSent({ reference: r.reference, name: form.name.trim() }), onError: (err) => setProblem(err.message) },
     );
@@ -124,6 +130,8 @@ export function Enquiry({ slug }: { slug: string }) {
       <form onSubmit={onSubmit} noValidate className="fade-up overflow-hidden rounded-3xl border border-border bg-surface card-glow">
         <div className="border-b border-border/70 px-6 py-4"><p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gold">Your enquiry</p><h2 className="text-base font-semibold text-text">Event details</h2></div>
         <div className="grid gap-4 p-6 sm:grid-cols-2">
+          {locked && <p className="text-sm font-semibold text-text sm:col-span-2">Branch: {locked.name}</p>}
+          {choose && <Field label="Branch" required className="sm:col-span-2"><Select value={picked} onChange={(e) => { setPicked(e.target.value); setProblem(''); }}><option value="">Choose branch</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>}
           <Field label="Your name" required error={errors.name}><Input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Full name" autoComplete="name" maxLength={80} /></Field>
           <Field label="Mobile number" required error={errors.mobile} hint="10 digits"><Input value={form.mobile} onChange={(e) => set('mobile', e.target.value)} inputMode="tel" placeholder="98765 43210" autoComplete="tel" maxLength={16} /></Field>
           <Field label="E-mail" error={errors.email} hint="Optional"><Input type="email" value={form.email} onChange={(e) => set('email', e.target.value.trim())} inputMode="email" placeholder="name@example.com" autoComplete="email" maxLength={120} /></Field>

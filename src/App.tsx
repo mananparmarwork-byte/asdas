@@ -8,6 +8,9 @@ import { Estimator } from '@/pages/Estimator';
 import { Landing } from '@/pages/Landing';
 import { RequestAccess } from '@/pages/RequestAccess';
 import { BookDemo } from '@/pages/BookDemo';
+import { TeamTasks } from '@/pages/admin/TeamTasks';
+import { MyTasks } from '@/pages/MyTasks';
+import { Desk } from '@/pages/admin/Desk';
 import { Enquiry } from '@/pages/Enquiry';
 import { Legal } from '@/pages/Legal';
 import { BranchesPage } from '@/pages/admin/BranchesPage';
@@ -100,6 +103,7 @@ export default function App() {
             <Route path="/book-demo"><BookDemo /></Route>
             <Route path="/legal/:doc">{(p) => <Legal doc={p.doc} />}</Route>
             {/* the public customer enquiry form of one business: https://your-site/#/enquiry/<business-slug> (no sign-in) */}
+            <Route path="/enquiry/:slug/:branch">{(p) => <Enquiry slug={decodeURIComponent(p.slug).toLowerCase()} branch={p.branch} />}</Route>
             <Route path="/enquiry/:slug">{(p) => <Enquiry slug={decodeURIComponent(p.slug).toLowerCase()} />}</Route>
             {/* the old self-service pages are gone: access is given manually */}
             <Route path="/signup"><Redirect to="/request-access" /></Route>
@@ -121,6 +125,9 @@ export default function App() {
             <Route path="/admin/messages"><AdminLayout ownerOnly><MessagesPage /></AdminLayout></Route>
             <Route path="/admin/platform"><AdminLayout platformOnly><PlatformPage /></AdminLayout></Route>
             <Route path="/admin/activity"><AdminLayout ownerOnly><ActivityPage /></AdminLayout></Route>
+            <Route path="/my-tasks"><MyTasks /></Route>
+            <Route path="/admin/team-tasks"><AdminLayout><TeamTasks /></AdminLayout></Route>
+            <Route path="/admin/desk"><AdminLayout><Desk /></AdminLayout></Route>
             <Route path="/admin/pnl"><AdminLayout ownerOnly><PnL /></AdminLayout></Route>
             <Route path="/admin/reports"><AdminLayout ownerOnly><Reports /></AdminLayout></Route>
             <Route path="/admin/settings"><AdminLayout ownerOnly><SettingsPage /></AdminLayout></Route>

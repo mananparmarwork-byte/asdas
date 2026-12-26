@@ -68,11 +68,14 @@ export function BillingTab() {
 
 /* -------------------------------------------------------------------- Team --- */
 // "Delete bills" is not a switch any more: employees can NEVER delete a bill (the database refuses it).
-const PERMS: { key: Exclude<keyof StaffPermissions, 'deleteBills'>; label: string; text: string }[] = [
+const PERMS: { key: Exclude<keyof StaffPermissions, 'deleteBills' | 'oneLink'>; label: string; text: string }[] = [
   { key: 'viewAllBills', label: 'See bills made by others', text: 'Off = an employee sees only the bills they created themselves.' },
   { key: 'editBills', label: 'Edit bills', text: 'Change customer, services, dates. The bill number can never change.' },
   { key: 'removePayments', label: 'Cancel received payments', text: 'Remove a payment that was recorded. Logged with the amount.' },
   { key: 'markBooked', label: 'Mark as booked / release booking', text: 'Blocks or frees the event dates.' },
+  { key: 'staffCosts', label: 'Add outside expenses to bills', text: 'Enter what has to be paid to caterers, decorators and others.' },
+  { key: 'staffPnl', label: 'See final profit of a bill', text: 'Works together with the expense switch above. Off = profit and P&L PDF stay hidden.' },
+  { key: 'staffDues', label: 'Payment collection report', text: 'List of pending balances of their branch, with call and WhatsApp buttons.' },
   { key: 'discounts', label: 'Give discounts', text: 'Use the discount fields while making a bill.' },
 ];
 

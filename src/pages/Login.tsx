@@ -6,6 +6,7 @@ import { ArrowLeft, CalendarCheck, Eye, EyeOff, FileText, ShieldCheck, Wallet } 
 import { Brand } from '@/components/Logo';
 import { Button, Field, Input } from '@/components/ui';
 import { ContactStrip } from '@/components/PublicChrome';
+import { InstallButton } from '@/components/InstallButton';
 import { keys, signIn, signOut, useSession, verifyMfa } from '@/lib/api';
 import { MfaRequiredError } from '@/lib/backend';
 import type { Session } from '@/lib/types';
@@ -111,6 +112,10 @@ export function Login() {
             <p className="text-sm font-semibold text-text">New to Eventora OS?</p>
             <p className="mt-1 text-xs leading-relaxed text-text-secondary">Accounts are created by our team after you contact us. Employees: your business owner creates your login.</p>
             <div className="mt-3 flex flex-wrap justify-center gap-2"><Link href="/request-access"><Button variant="gold" size="sm">Request access</Button></Link><Link href="/book-demo"><Button variant="outline" size="sm">Book a demo</Button></Link></div>
+          </div>
+          <div className="mt-3 flex flex-col items-center gap-2 text-center text-text">
+            <InstallButton />
+            <Link href="/my-tasks" className="text-sm font-semibold underline">Team member sign in</Link>
           </div>
           <ContactStrip className="mt-3" />
           <Link href="/" className="mt-4 flex items-center justify-center gap-2 text-sm text-text-secondary hover:text-gold"><ArrowLeft size={14} /> Back to home</Link>

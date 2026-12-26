@@ -36,3 +36,13 @@
 @keyframes lp-section-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 @keyframes lp-row-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.lp .workflow-demo,.lp .workflow-row{animation:none!important}.lp .workflow-step{transition:none!important}}
+
+/* Header: every item on one line, vertically centred. */
+.lp header{font-size:14px}
+.lp .lp-head{max-width:1180px;white-space:nowrap}
+.lp header .btn{padding:10px 18px;line-height:20px}
+/* Hero and closing buttons share one size. */
+.lp section .btn{min-width:160px;text-align:center}
+/* Ending: calm solid navy that flows into the footer, divided by a gold hairline. */
+.lp section#contact.dark{background:#091326;padding:72px 20px}
+.lp footer{border-top:1px solid #d2a45655}

@@ -13,3 +13,6 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+
+// lets the browser offer "install app" and receive task notifications
+if ('serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {});

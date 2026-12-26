@@ -123,8 +123,8 @@ export type Session = { email: string; role: Role; /** the first name the person
 
 /** What an employee may do. The owner changes these in Settings → Team. */
 /** `deleteBills` is always false: employees can never delete a bill (the database enforces it, no switch exists). */
-export type StaffPermissions = { deleteBills: boolean; editBills: boolean; removePayments: boolean; markBooked: boolean; discounts: boolean; viewAllBills: boolean };
-export const DEFAULT_PERMISSIONS: StaffPermissions = { deleteBills: false, editBills: true, removePayments: true, markBooked: true, discounts: true, viewAllBills: true };
+export type StaffPermissions = { deleteBills: boolean; editBills: boolean; removePayments: boolean; markBooked: boolean; discounts: boolean; viewAllBills: boolean; oneLink: boolean; staffCosts: boolean; staffPnl: boolean; staffDues: boolean };
+export const DEFAULT_PERMISSIONS: StaffPermissions = { deleteBills: false, editBills: true, removePayments: true, markBooked: true, discounts: true, viewAllBills: true, oneLink: true, staffCosts: false, staffPnl: false, staffDues: false };
 
 /** Bill numbers look like EV-201026-1001 (prefix, day DDMMYY, running number). The running number restarts at `start` every day. */
 export type NumberingSettings = { prefix: string; start: number };
@@ -285,6 +285,6 @@ export type InvoiceSettings = InvoiceParty & { prefix: string; next: number; gst
 
 /* ------------------------------------------------------- Public enquiry link --- */
 /** What the public form (a customer opening the business's link) needs to know. Branches are only the active ones. */
-export type EnquiryInfo = { found: boolean; name: string; phone: string; /** the business logo (picture data) from Settings, if one was uploaded */ logo: string; open: boolean; branches: { id: string; name: string }[] };
+export type EnquiryInfo = { oneLink?: boolean; found: boolean; name: string; phone: string; /** the business logo (picture data) from Settings, if one was uploaded */ logo: string; open: boolean; branches: { id: string; name: string }[] };
 /** What a customer sends. Bill number, GST and PAN are deliberately not part of it. */
 export type EnquiryInput = { name: string; mobile: string; email: string; eventType: string; guests: number; dates: string[]; slots: EventSlots; branchId?: string; /** honeypot: must stay empty */ website?: string };

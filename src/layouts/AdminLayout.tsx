@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, Redirect, useLocation } from 'wouter';
-import { AlertTriangle, BarChart3, Bell, Building2, CalendarDays, ChevronsLeft, ChevronsRight, CreditCard, Eye, FileClock, FilePlus2, FileText, Layers, LayoutDashboard, LogOut, Menu, Plus, Settings, ShieldCheck, UserCircle, X, PiggyBank } from 'lucide-react';
+import { AlertTriangle, BarChart3, Bell, Building2, ClipboardList, CalendarDays, ChevronsLeft, ChevronsRight, CreditCard, Eye, FileClock, FilePlus2, FileText, Layers, LayoutDashboard, LogOut, Menu, Plus, Settings, ShieldCheck, UserCircle, X, PiggyBank } from 'lucide-react';
 import { platformViewEnd } from '@/lib/dataTools';
 import { Brand } from '@/components/Logo';
 import { BranchSwitcher } from '@/components/BranchSwitcher';
@@ -25,6 +25,8 @@ const NAV: NavItem[] = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true, owner: true, group: 'Overview' },
   { href: '/admin/new', label: 'New quotation', staffLabel: 'New bill', icon: FilePlus2, staffOnly: true, group: 'Operations' },
   { href: '/admin/quotes', label: 'Bookings & quotations', staffLabel: 'Bills & payments', icon: FileText, group: 'Operations' },
+  { href: '/admin/desk', label: 'Branch desk', icon: Building2, group: 'Operations' },
+  { href: '/admin/team-tasks', label: 'Team & tasks', icon: ClipboardList, group: 'Operations' },
   { href: '/admin/calendar', label: 'Calendar', icon: CalendarDays, group: 'Operations' },
   { href: '/admin/pnl', label: 'Profit & loss', icon: PiggyBank, owner: true, group: 'Finance' },
   { href: '/admin/reports', label: 'Reports & analytics', icon: BarChart3, owner: true, group: 'Finance' },
@@ -39,7 +41,7 @@ const NAV: NavItem[] = [
 ];
 
 const TITLES: [string, string][] = [
-  ['/admin/new', 'New quotation'], ['/admin/edit', 'Edit quotation'], ['/admin/quotes', 'Quotations'], ['/admin/calendar', 'Calendar'], ['/admin/activity', 'Activity'],
+  ['/admin/team-tasks', 'Team & tasks'], ['/admin/desk', 'Branch desk'], ['/admin/new', 'New quotation'], ['/admin/edit', 'Edit quotation'], ['/admin/quotes', 'Quotations'], ['/admin/calendar', 'Calendar'], ['/admin/activity', 'Activity'],
   ['/admin/catalog', 'Catalog'], ['/admin/billing', 'Plan & subscription'], ['/admin/branches', 'Branches'], ['/admin/messages', 'Messages'], ['/admin/account', 'My account'], ['/admin/platform', 'Super admin'], ['/admin/reports', 'Reports'], ['/admin/pnl', 'Profit & Loss'], ['/admin/settings', 'Settings'], ['/admin', 'Dashboard'],
 ];
 

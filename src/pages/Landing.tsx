@@ -2,8 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { Menu as Burger, X } from 'lucide-react';
 import { Brand } from '@/components/Logo';
-import { ContactButtons, PublicFooter } from '@/components/PublicChrome';
-import { ACCESS_MESSAGE, SITE } from '@/lib/siteContact';
+import { PublicFooter } from '@/components/PublicChrome';
+import { SITE } from '@/lib/siteContact';
+import { InstallButton } from '@/components/InstallButton';
 import { DEMOS, Workflow } from './landingDemos';
 import './landing.css';
 
@@ -42,20 +43,17 @@ export function Landing() {
   return (
     <div className="lp min-h-dvh">
       <header className="sticky top-0 z-30 border-b text-white" style={{ background: '#091326', borderColor: '#d2a45644' }}>
-        <div className="wrap flex h-[72px] items-center justify-between gap-3 px-4">
+        <div className="wrap lp-head flex h-[72px] items-center justify-between gap-3 px-4">
           <Brand subtitle="Venue & event operations" onDark />
-          <nav className="hidden gap-7 lg:flex" aria-label="Main">{links}</nav>
+          <nav className="hidden items-center gap-6 min-[1100px]:flex" aria-label="Main">{links}</nav>
           <div className="flex items-center gap-3 sm:gap-4">
-            <a href={`tel:${SITE.phoneTel}`} className="hidden items-center gap-2 text-sm text-[#DCE6F5] transition-colors hover:text-[#E7B64F] xl:flex">{SITE.phoneDisplay}</a>
-            <span className="hidden h-6 w-px bg-white/20 xl:block" />
             <Link href="/book-demo" className="hidden text-sm text-[#DCE6F5] transition-colors hover:text-[#E7B64F] md:block">Book a demo</Link>
-            <span className="hidden h-6 w-px bg-white/20 md:block" />
-            <Link href="/login" className="hidden text-sm text-[#DCE6F5] transition-colors hover:text-[#E7B64F] sm:block">Sign in</Link>
+                        <Link href="/login" className="hidden text-sm text-[#DCE6F5] transition-colors hover:text-[#E7B64F] sm:block">Sign in</Link>
             <span className="hidden sm:block"><Link href="/request-access" className="btn">Request access <span aria-hidden="true">→</span></Link></span>
-            <button type="button" className="lg:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">{open ? <X /> : <Burger />}</button>
+            <button type="button" className="min-[1100px]:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">{open ? <X /> : <Burger />}</button>
           </div>
         </div>
-        {open && <nav className="flex flex-col items-start gap-1 px-5 pb-4 lg:hidden" aria-label="Mobile">{links}<a href={`tel:${SITE.phoneTel}`} className="py-2 text-sm">{SITE.phoneDisplay}</a><Link href="/book-demo" className="py-2 text-sm">Book a demo</Link><Link href="/login" className="py-2 text-sm">Sign in</Link><Link href="/request-access" className="btn mt-2">Request access →</Link></nav>}
+        {open && <nav className="flex flex-col items-start gap-1 px-5 pb-4 min-[1100px]:hidden" aria-label="Mobile">{links}<a href={`tel:${SITE.phoneTel}`} className="py-2 text-sm">{SITE.phoneDisplay}</a><Link href="/book-demo" className="py-2 text-sm">Book a demo</Link><Link href="/login" className="py-2 text-sm">Sign in</Link><Link href="/request-access" className="btn mt-2">Request access →</Link></nav>}
       </header>
 
       <section id="product" className="dark">
@@ -65,6 +63,7 @@ export function Landing() {
             <p className="muted mt-5 max-w-lg text-lg leading-relaxed">Quotations, bookings, payments, profit and your team in one secure workspace, with a full record of everything that happens.</p>
             <CTAs />
             <p className="muted mt-4 text-sm">Already a customer? <Link href="/login" className="underline">Sign in</Link></p>
+            <InstallButton className="mt-4" />
           </div>
           <div className="win in" role="img" aria-label="Sample dashboard with bookings, revenue and a payment notice">
             <div className="bar"><b>Dashboard</b><span style={{ color: '#AAB8CC' }}>Sample data</span></div>
@@ -117,9 +116,6 @@ export function Landing() {
           <h2>Bring every part of your venue <span className="gold">together.</span></h2>
           <p className="muted mt-4">Manage your bookings, operations and business from one connected workspace.</p>
           <CTAs center />
-          <p className="muted mx-auto mt-8 max-w-2xl text-sm">{ACCESS_MESSAGE}</p>
-          <p className="mt-3 text-sm"><a href={`tel:${SITE.phoneTel}`}>{SITE.phoneDisplay}</a><br /><a href={`mailto:${SITE.email}`} className="break-all">{SITE.email}</a></p>
-          <ContactButtons onDark className="mt-5 justify-center" />
         </div>
       </section>
       <PublicFooter />

@@ -28,10 +28,10 @@ export function PublicHeader({ current }: { current?: 'home' | 'request' | 'demo
           <a href={`tel:${SITE.phoneTel}`} className="hidden items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-[#CBD7EE] transition-colors hover:bg-white/10 hover:text-white md:inline-flex"><Phone size={14} /> {SITE.phoneDisplay}</a>
           {current !== 'demo' && <Link href="/book-demo" className="hidden sm:block"><Button variant="ghost" className="text-[#EAF0FB] hover:bg-white/10 hover:text-white">Book a demo</Button></Link>}
           {current !== 'login' && <Link href="/login"><Button variant="ghost" className="text-[#EAF0FB] hover:bg-white/10 hover:text-white">Sign in</Button></Link>}
-          {current !== 'request' && <Link href="/request-access"><Button variant="gold" className="bg-[#3478F6] hover:bg-[#4A8AFF]">Request access</Button></Link>}
+          {current !== 'request' && <Link href="/request-access"><Button variant="gold" className="bg-[#D2A456] text-[#091326] hover:bg-[#E2B86C]">Request access</Button></Link>}
         </nav>
       </div>
-      <div className="h-[3px] bg-gradient-to-r from-transparent via-[#3478F6] to-transparent" />
+      <div className="h-[3px] bg-gradient-to-r from-transparent via-[#D2A456] to-transparent" />
     </header>
   );
 }
@@ -39,22 +39,22 @@ export function PublicHeader({ current }: { current?: 'home' | 'request' | 'demo
 /** Footer with contact details and legal links, shared by every public page. */
 export function PublicFooter() {
   return (
-    <footer className="sidebar-dark bg-[#0A1226] px-4 pb-8 pt-12 sm:px-8">
+    <footer className="sidebar-dark bg-[#091326] px-4 pb-8 pt-12 sm:px-8">
       <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.3fr_1fr_1fr]">
         <div>
           <Brand subtitle="Venue & event operations" onDark />
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-[#A5B4CF]">Software for banquet halls, party plots, restaurants and event businesses.</p>
         </div>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#6AA2FF]">Contact</p>
+          <p className="text-sm font-semibold text-white">Contact</p>
           <ul className="mt-4 space-y-2.5 text-sm text-[#CBD7EE]">
-            <li><a className="inline-flex items-center gap-2 hover:text-white" href={`tel:${SITE.phoneTel}`}><Phone size={14} className="text-[#6AA2FF]" /> {SITE.phoneDisplay}</a></li>
-            <li><a className="inline-flex items-center gap-2 break-all hover:text-white" href={`mailto:${SITE.email}`}><Mail size={14} className="shrink-0 text-[#6AA2FF]" /> {SITE.email}</a></li>
-            <li><a className="inline-flex items-center gap-2 hover:text-white" href={waLink()} target="_blank" rel="noreferrer"><MessageCircle size={14} className="text-[#6AA2FF]" /> WhatsApp us</a></li>
+            <li><a className="inline-flex items-center gap-2 hover:text-white" href={`tel:${SITE.phoneTel}`}><Phone size={14} className="text-[#D2A456]" /> {SITE.phoneDisplay}</a></li>
+            <li><a className="inline-flex items-center gap-2 break-all hover:text-white" href={`mailto:${SITE.email}`}><Mail size={14} className="shrink-0 text-[#D2A456]" /> {SITE.email}</a></li>
+            <li><a className="inline-flex items-center gap-2 hover:text-white" href={waLink()} target="_blank" rel="noreferrer"><MessageCircle size={14} className="text-[#D2A456]" /> WhatsApp us</a></li>
           </ul>
         </div>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#6AA2FF]">Get started</p>
+          <p className="text-sm font-semibold text-white">Get started</p>
           <ul className="mt-4 space-y-2.5 text-sm text-[#CBD7EE]">
             <li><Link href="/request-access" className="hover:text-white">Request access</Link></li>
             <li><Link href="/book-demo" className="hover:text-white">Book a demo</Link></li>

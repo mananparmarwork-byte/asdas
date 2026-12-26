@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, ExternalLink, Globe, Inbox } from 'lucide-react';
 import { Button, Card, CardHeader, useUi } from '@/components/ui';
-import { useSession } from '@/lib/api';
+import { EnquiryLinks } from '@/components/EnquiryLinks';
+import { usePermissions, useSaveGeneric, useSession } from '@/lib/api';
 
 /** The business's public customer form link, ready to copy, open, or embed in a website. */
 export function EnquiryLinkTab() {
@@ -9,6 +10,8 @@ export function EnquiryLinkTab() {
   const { session } = useSession();
   const slug = session?.slug ?? '';
   const [copied, setCopied] = useState('');
+  const { permissions } = usePermissions();
+  const save = useSaveGeneric('permissions');
 
   const link = useMemo(() => {
     if (!slug) return '';
@@ -40,7 +43,8 @@ export function EnquiryLinkTab() {
         <div className="space-y-5 p-5">
           {!slug ? <p className="text-sm text-text-secondary">Your business link is not ready yet. Reload the page and try again.</p> : (
             <>
-              {box('link', 'Your link', link, 'Link copied.')}
+              <label className="flex items-start gap-3 text-sm text-text"><input type="checkbox" className="mt-1 size-4" checked={permissions.oneLink} disabled={save.isPending} onChange={(e) => save.mutate({ ...permissions, oneLink: e.target.checked }, { onError: (err) => toast(err.message, 'error') })} /><span><strong className="block">One link with branch selection</strong><span className="text-xs text-text-secondary">Turn off to give every branch its own link. An old shared link then goes to the main branch.</span></span></label>
+              <EnquiryLinks />
               <div className="flex flex-wrap gap-2.5">
                 <a href={link} target="_blank" rel="noreferrer"><Button variant="gold"><ExternalLink size={15} /> Open the form</Button></a>
               </div>
