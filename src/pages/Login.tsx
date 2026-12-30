@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Redirect, useLocation } from 'wouter';
 import { LegalLinks } from '@/components/LegalLinks';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,10 @@ import { keys, signIn, signOut, useSession, verifyMfa } from '@/lib/api';
 import { MfaRequiredError } from '@/lib/backend';
 import type { Session } from '@/lib/types';
 import { WELCOME_FLAG } from '@/components/Shell';
+import { db } from '@/lib/team';
+
+/** True when the signed-in person is a staff member (cleaner, cook, ...). */
+const isStaffLogin = async () => Boolean((await db().rpc('team_me')).data?.id);
 
 const MAX_TRIES = 5;
 const LOCK_SECONDS = 30;
@@ -28,6 +32,9 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [fails, setFails] = useState(0);
   const [lockedUntil, setLockedUntil] = useState(0);
+
+  // a staff member who is already signed in goes straight to their tasks
+  useEffect(() => { void isStaffLogin().then((yes) => { if (yes) navigate('/my-tasks'); }).catch(() => {}); }, [navigate]);
 
   if (!loading && session) return <Redirect to={isAdmin ? '/admin' : '/admin/new'} />;
 
@@ -49,7 +56,15 @@ export function Login() {
       else { const s = await signIn(email.trim(), password); await done(s); }
     } catch (err) {
       if (err instanceof MfaRequiredError) { setFactorId(err.factorId); setCode(''); }
-      else fail(err instanceof Error ? err.message : 'Could not sign in.');
+      else {
+        // not an owner or branch manager: try as a staff member
+        try {
+          const { error: e2 } = await db().auth.signInWithPassword({ email: email.trim(), password });
+          if (!e2 && await isStaffLogin()) { navigate('/my-tasks'); return; }
+          if (!e2) await db().auth.signOut();
+        } catch { /* show the first error */ }
+        fail(err instanceof Error ? err.message : 'Could not sign in.');
+      }
     } finally { setBusy(false); }
   };
 
@@ -90,7 +105,7 @@ export function Login() {
           <form onSubmit={submit} className="fade-up rounded-3xl border border-border bg-surface p-8 card-glow">
             <div className="mb-6">
               <h1 className="text-2xl font-semibold text-text">{factorId ? 'Two-step verification' : 'Welcome back'}</h1>
-              <p className="mt-1 text-sm text-text-secondary">{factorId ? 'Open your authenticator app and enter the 6-digit code.' : 'Sign in to your owner or employee workspace.'}</p>
+              <p className="mt-1 text-sm text-text-secondary">{factorId ? 'Open your authenticator app and enter the 6-digit code.' : 'Sign in to your owner, manager or staff account.'}</p>
             </div>
             {factorId ? (
               <Field label="6-digit code" required error={error}><Input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" autoFocus required /></Field>
@@ -110,12 +125,11 @@ export function Login() {
           </form>
           <div className="mt-5 rounded-2xl border border-border bg-surface/70 p-4 text-center">
             <p className="text-sm font-semibold text-text">New to Eventora OS?</p>
-            <p className="mt-1 text-xs leading-relaxed text-text-secondary">Accounts are created by our team after you contact us. Employees: your business owner creates your login.</p>
+            <p className="mt-1 text-xs leading-relaxed text-text-secondary">Accounts are created by our team after you contact us. Managers get a login from the owner; staff get one from their manager.</p>
             <div className="mt-3 flex flex-wrap justify-center gap-2"><Link href="/request-access"><Button variant="gold" size="sm">Request access</Button></Link><Link href="/book-demo"><Button variant="outline" size="sm">Book a demo</Button></Link></div>
           </div>
           <div className="mt-3 flex flex-col items-center gap-2 text-center text-text">
             <InstallButton />
-            <Link href="/my-tasks" className="text-sm font-semibold underline">Team member sign in</Link>
           </div>
           <ContactStrip className="mt-3" />
           <Link href="/" className="mt-4 flex items-center justify-center gap-2 text-sm text-text-secondary hover:text-gold"><ArrowLeft size={14} /> Back to home</Link>

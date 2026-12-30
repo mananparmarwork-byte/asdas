@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Redirect } from 'wouter';
 import { QuickTask, RulesEditor } from '@/components/TaskForms';
-import { Button, Card, CardHeader, Input, useUi } from '@/components/ui';
+import { Button, Card, CardHeader, useUi } from '@/components/ui';
 import { callTeam, check, db, disablePush, enablePush, hasPhone, label, tel, wa, type Person, type Task } from '@/lib/team';
 
 /** The team member's own page: sign in, get notifications, finish tasks. Managers also assign tasks here. */
@@ -9,7 +10,6 @@ export function MyTasks() {
   const { toast } = useUi();
   const qc = useQueryClient();
   const [uid, setUid] = useState<string | null | undefined>(undefined);
-  const [form, setForm] = useState({ email: '', password: '' });
   useEffect(() => {
     const { data } = db().auth.onAuthStateChange((_e, s) => setUid(s?.user.id ?? null));
     return () => data.subscription.unsubscribe();
@@ -23,17 +23,10 @@ export function MyTasks() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ['my-tasks'] });
   const attempt = async (job: () => Promise<unknown>, ok?: string) => { try { await job(); if (ok) toast(ok); refresh(); } catch (e) { toast((e as Error).message, 'error'); } };
 
-  const signIn = (e: FormEvent) => { e.preventDefault(); void attempt(async () => { const { error } = await db().auth.signInWithPassword(form); if (error) throw error; }); };
   const frame = (children: React.ReactNode) => <main className="mx-auto min-h-dvh max-w-2xl space-y-5 bg-page px-4 py-6">{children}</main>;
 
   if (uid === undefined) return frame(null);
-  if (!uid) return frame(
-    <Card><CardHeader title="Team sign in" /><form onSubmit={signIn} className="space-y-3 p-5">
-      <Input type="email" required placeholder="Email" autoComplete="username" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-      <Input type="password" required placeholder="Password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-      <Button type="submit" variant="gold" className="w-full">Sign in</Button>
-    </form></Card>,
-  );
+  if (!uid) return <Redirect to="/login" />;
   const people = q.data?.people ?? [];
   const tasks = q.data?.tasks ?? [];
   const me = people.find((p) => p.user_id === uid);

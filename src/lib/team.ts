@@ -27,7 +27,11 @@ export async function enablePush() {
   const reg = await navigator.serviceWorker.ready;
   const { key } = await callTeam({ action: 'key' });
   const bytes = Uint8Array.from(atob(key!.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes }));
+  let old = await reg.pushManager.getSubscription();
+  // a device registered under an earlier VAPID key never receives anything: register it again
+  const oldKey = old?.options.applicationServerKey;
+  if (old && oldKey && new Uint8Array(oldKey).join() !== bytes.join()) { await old.unsubscribe(); old = null; }
+  const sub = old ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes }));
   const j = sub.toJSON();
   check(await db().from('push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys!.p256dh, auth: j.keys!.auth }, { onConflict: 'user_id,endpoint' }));
 }

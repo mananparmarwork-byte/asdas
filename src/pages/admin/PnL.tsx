@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
-import { ChevronDown, PiggyBank } from 'lucide-react';
+import { ChevronRight, PiggyBank, X } from 'lucide-react';
 import { CostPanel } from '@/components/CostPanel';
 import { ProfitSection } from '@/components/ProfitSection';
 import { RangePicker } from '@/components/RangePicker';
-import { Badge, Card, CardHeader, EmptyState, Select, Spinner } from '@/components/ui';
+import { Badge, Card, EmptyState, Select, Spinner } from '@/components/ui';
 import { useQuotes } from '@/lib/api';
 import { fmtDate, inr } from '@/lib/format';
 import { profitDay, profitQuotes, quoteProfit } from '@/lib/profit';
@@ -30,6 +30,16 @@ export function PnL() {
       .sort((a, b) => profitDay(a.q).localeCompare(profitDay(b.q)) * (order === 'new' ? -1 : 1));
   }, [quotes, period, show, order]);
 
+  const active = rows.find((x) => x.q.id === open);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', esc);
+    return () => { document.body.style.overflow = before; window.removeEventListener('keydown', esc); };
+  }, [open]);
+
   if (isLoading) return <Spinner label="Loading P&L" />;
 
   return (
@@ -41,28 +51,56 @@ export function PnL() {
         <Select className="h-10 w-44" value={order} onChange={(e) => setOrder(e.target.value as typeof order)} aria-label="Sort by event date"><option value="new">Newest first</option><option value="old">Oldest first</option></Select>
       </Card>
       <ProfitSection quotes={rows.map((x) => x.q)} period={period} />
-      <Card>
-        <CardHeader title="Bills" subtitle={`${rows.length} event${rows.length === 1 ? '' : 's'}`} />
-        {rows.length === 0 ? <EmptyState icon={<PiggyBank />} title="No bills" text="No booked events match these filters." /> : (
-          <ul className="divide-y divide-border/60">
+      <section className="space-y-3">
+        <h3 className="font-display text-lg font-semibold text-text">Bills <span className="text-sm font-normal text-text-secondary">· {rows.length} event{rows.length === 1 ? '' : 's'}</span></h3>
+        {rows.length === 0 ? <Card><EmptyState icon={<PiggyBank />} title="No bills" text="No booked events match these filters." /></Card> : (
+          <ul className="space-y-3">
             {rows.map(({ q, completed }) => {
-              const p = quoteProfit(q); const isOpen = open === q.id;
+              const p = quoteProfit(q);
+              const [day, month, year] = fmtDate(profitDay(q)).split(' ');
               return (
                 <li key={q.id}>
-                  <button type="button" onClick={() => setOpen(isOpen ? null : q.id)} aria-expanded={isOpen} className="flex w-full flex-wrap items-center gap-3 px-5 py-3 text-left hover:bg-surface-hover">
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-text">{q.customer.name} · {q.customer.eventType}</span><span className="block text-xs text-text-secondary">{q.reference} · {fmtDate(profitDay(q))}</span></span>
-                    <Badge tone={completed ? 'success' : 'info'}>{completed ? 'Completed' : 'Booked'}</Badge>
-                    <span className="text-right text-xs text-text-secondary tabular">Revenue {inr(p.revenue)}<br />Costs {inr(p.costs)}</span>
-                    <span className={`w-28 text-right text-sm font-semibold tabular ${p.profit < 0 ? 'text-error' : 'text-success'}`}>{inr(p.profit)}{!p.hasCosts && <span className="block text-[10px] font-normal text-text-disabled">no costs yet</span>}</span>
-                    <ChevronDown size={16} className={isOpen ? 'rotate-180' : ''} />
+                  <button type="button" onClick={() => setOpen(q.id)} aria-haspopup="dialog" className="group block w-full text-left">
+                    <Card className={`flex flex-wrap items-center gap-4 border-l-4 p-4 transition group-hover:-translate-y-0.5 group-hover:shadow-lg ${completed ? 'border-l-success' : 'border-l-gold'}`}>
+                      <span className="w-14 shrink-0 rounded-lg bg-surface-hover py-2 text-center">
+                        <span className="block font-display text-xl font-semibold leading-none text-text">{day}</span>
+                        <span className="mt-1 block text-[10px] uppercase text-text-secondary">{month} {year}</span>
+                      </span>
+                      <span className="min-w-40 flex-1">
+                        <span className="block truncate text-base font-semibold text-text">{q.customer.name}</span>
+                        <span className="mb-1 block text-xs text-text-secondary">{q.customer.eventType} · {q.reference}</span>
+                        <Badge tone={completed ? 'success' : 'info'}>{completed ? 'Completed' : 'Booked'}</Badge>
+                      </span>
+                      <span className="grid w-full grid-cols-3 gap-4 text-right tabular sm:w-auto sm:min-w-[22rem]">
+                        {([['Revenue', p.revenue, 'text-text'], ['Costs', p.costs, 'text-text'], [p.profit < 0 ? 'Loss' : 'Profit', p.profit, p.profit < 0 ? 'text-error' : 'text-success']] as const).map(([label, value, tone]) => (
+                          <span key={label}><span className="block text-xs text-text-secondary">{label}</span><span className={`block text-sm font-semibold ${tone}`}>{inr(value)}</span></span>
+                        ))}
+                        {!p.hasCosts && <span className="col-span-3 text-xs text-text-secondary">Costs not added yet</span>}
+                      </span>
+                      <ChevronRight size={18} className="hidden text-text-secondary sm:block" />
+                    </Card>
                   </button>
-                  {isOpen && <div className="space-y-2 bg-input/40 p-4"><Link href={`/admin/quotes/${encodeURIComponent(q.reference)}`} className="text-xs font-semibold text-gold hover:underline">Open full bill</Link><CostPanel quote={q} /></div>}
                 </li>
               );
             })}
           </ul>
         )}
-      </Card>
+      </section>
+      {active && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50" onClick={() => setOpen(null)}>
+          <div role="dialog" aria-modal="true" aria-label={`Bill ${active.q.reference}`} className="h-full w-full max-w-2xl overflow-y-auto bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-surface px-5 py-4">
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate font-display text-xl font-semibold text-text">{active.q.customer.name}</h3>
+                <p className="text-xs text-text-secondary">{active.q.customer.eventType} · {active.q.reference} · {fmtDate(profitDay(active.q))}</p>
+              </div>
+              <Link href={`/admin/quotes/${encodeURIComponent(active.q.reference)}`} className="text-sm font-semibold text-gold hover:underline">Open full bill</Link>
+              <button type="button" autoFocus onClick={() => setOpen(null)} aria-label="Close" className="rounded-lg p-2 hover:bg-surface-hover"><X size={18} /></button>
+            </header>
+            <div className="p-4"><CostPanel key={active.q.id} quote={active.q} /></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

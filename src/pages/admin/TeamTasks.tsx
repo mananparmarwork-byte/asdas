@@ -22,7 +22,8 @@ export function TeamTasks() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Button variant="outline" onClick={() => void enablePush().then(() => toast('Notifications are on.'), (e: Error) => toast(e.message, 'error'))}>Turn on my notifications</Button>
-        <span className="text-text-secondary">Team sign-in link: <a className="break-all underline" href="#/my-tasks">{`${window.location.origin}${window.location.pathname}#/my-tasks`}</a></span>
+        <Button variant="outline" onClick={() => void callTeam({ action: 'test' }).then(() => toast('Test sent. It should appear in a few seconds.'), (e: Error) => toast(e.message, 'error'))}>Send test notification</Button>
+        <span className="text-text-secondary">Staff sign in here: <a className="break-all underline" href="#/login">{`${window.location.origin}${window.location.pathname}#/login`}</a></span>
       </div>
       {branches.map((b) => <BranchTeam key={b.id} branchId={b.id} name={b.name} others={branches.filter((o) => o.id !== b.id)}
         allPeople={data.data!.people} allTasks={data.data!.tasks} />)}
@@ -31,7 +32,6 @@ export function TeamTasks() {
 }
 
 function BranchTeam({ branchId, name, others, allPeople, allTasks }: { branchId: string; name: string; others: { id: string; name: string }[]; allPeople: Person[]; allTasks: Task[] }) {
-  const { isAdmin } = useSession();
   const { business } = useBusiness();
   const { toast, confirm } = useUi();
   const qc = useQueryClient();
@@ -51,7 +51,7 @@ function BranchTeam({ branchId, name, others, allPeople, allTasks }: { branchId:
   });
   const saveLogin = () => run.mutate(async () => {
     await callTeam({ action: 'login', personId: login.id, email: login.email, password: login.password });
-    toast('Login saved. They sign in at the My tasks link.');
+    toast('Login saved. They sign in on the normal login page.');
     setLogin({ id: '', email: '', password: '' });
   });
 
@@ -79,19 +79,16 @@ function BranchTeam({ branchId, name, others, allPeople, allTasks }: { branchId:
     toast('Team copied.');
   });
 
-  const field = (p: Person, key: 'role' | 'name' | 'phone', hint: string) => isAdmin
-    ? <Input key={`${p.id}-${p[key]}`} className="h-9 min-w-0 flex-1" defaultValue={p[key]} placeholder={hint} aria-label={hint} onBlur={(e) => { const v = e.target.value.trim(); if (v !== p[key] && (v || key !== 'role')) update('branch_people', p.id, { [key]: v }); }} />
-    : <span className="text-sm">{p[key]}</span>;
+  const field = (p: Person, key: 'role' | 'name' | 'phone', hint: string) => <Input key={`${p.id}-${p[key]}`} className="h-9 min-w-0 flex-1" defaultValue={p[key]} placeholder={hint} aria-label={hint} onBlur={(e) => { const v = e.target.value.trim(); if (v !== p[key] && (v || key !== 'role')) update('branch_people', p.id, { [key]: v }); }} />
 
   const tree = (manager: string | null): ReactNode => people.filter((p) => p.manager_id === manager).map((p) => (
     <li key={p.id} className="mt-2">
       <div className="flex flex-wrap items-center gap-2">
         {field(p, 'role', 'Role')}{field(p, 'name', 'Name')}{field(p, 'phone', 'WhatsApp number')}
         {hasPhone(p.phone) && <a className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold" href={tel(p.phone)}>Call</a>}
-        {isAdmin && <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={Boolean(p.can_manage)} onChange={(e) => update('branch_people', p.id, { can_manage: e.target.checked })} /> Manager</label>}
-        {isAdmin && <button type="button" className="text-xs font-semibold text-gold" onClick={() => setLogin({ id: p.id, email: '', password: '' })}>{p.user_id ? 'Reset password' : 'Create login'}</button>}
+        {<button type="button" className="text-xs font-semibold text-gold" onClick={() => setLogin({ id: p.id, email: '', password: '' })}>{p.user_id ? 'Reset password' : 'Create login'}</button>}
         {hasPhone(p.phone) && tasks.some((t) => t.person_id === p.id && !t.done_at) && <a className="text-sm font-semibold text-gold" href={send(p)} target="_blank" rel="noreferrer">Send tasks</a>}
-        {isAdmin && <button type="button" className="text-xs text-error" onClick={() => void remove('branch_people', p.id, label(p))}>Remove</button>}
+        {<button type="button" className="text-xs text-error" onClick={() => void remove('branch_people', p.id, label(p))}>Remove</button>}
       </div>
       {login.id === p.id && (
         <div className="mt-2 flex flex-wrap gap-2">
@@ -111,11 +108,12 @@ function BranchTeam({ branchId, name, others, allPeople, allTasks }: { branchId:
       <div className="space-y-6 p-5">
         <div>
           <ul>{tree(null)}</ul>
-          {isAdmin && <div className="mt-3 flex flex-wrap gap-2">
-            <Input className="h-10 w-36" placeholder="Role (any name)" value={person.role} onChange={(e) => setPerson({ ...person, role: e.target.value })} />
+          {<div className="mt-3 flex flex-wrap gap-2">
+            <Input className="h-10 w-36" placeholder="Designation" list="designations" value={person.role} onChange={(e) => setPerson({ ...person, role: e.target.value })} />
+            <datalist id="designations">{['Cook', 'Cleaner', 'Waiter', 'Decorator', 'Electrician', 'Security'].map((r) => <option key={r} value={r} />)}</datalist>
             <Input className="h-10 w-36" placeholder="Name" value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} />
             <Input className="h-10 w-40" placeholder="WhatsApp number" inputMode="tel" value={person.phone} onChange={(e) => setPerson({ ...person, phone: e.target.value })} />
-            <Select className="h-10 w-48" aria-label="Reports to" value={person.manager} onChange={(e) => setPerson({ ...person, manager: e.target.value })}><option value="">Top (manager)</option>{options}</Select>
+            <Select className="h-10 w-48" aria-label="Reports to" value={person.manager} onChange={(e) => setPerson({ ...person, manager: e.target.value })}><option value="">Reports to branch manager</option>{options}</Select>
             <Button variant="gold" disabled={!person.role.trim() || run.isPending} onClick={addPerson}>Add person</Button>
           </div>}
         </div>
@@ -127,15 +125,15 @@ function BranchTeam({ branchId, name, others, allPeople, allTasks }: { branchId:
               <input type="checkbox" className="size-4" aria-label={`Done: ${t.title}`} checked={Boolean(t.done_at)} onChange={(e) => update('branch_tasks', t.id, { done_at: e.target.checked ? new Date().toISOString() : null })} />
               <span className="min-w-0 flex-1"><span className={t.done_at ? 'line-through' : ''}>{t.title}</span><span className="block text-xs text-text-secondary">{[t.event_note, t.done_at && `Done ${fmtDate(t.done_at.slice(0, 10))}`].filter(Boolean).join(' · ')}</span></span>
               <Select className="h-9 w-44" aria-label="Assigned to" value={t.person_id ?? ''} onChange={(e) => update('branch_tasks', t.id, { person_id: e.target.value || null })}><option value="">Unassigned</option>{options}</Select>
-              {isAdmin && <button type="button" className="text-xs text-error" onClick={() => void remove('branch_tasks', t.id, t.title)}>Remove</button>}
+              {<button type="button" className="text-xs text-error" onClick={() => void remove('branch_tasks', t.id, t.title)}>Remove</button>}
             </li>
           ))}</ul>
-          {isAdmin && <div className="mt-2"><QuickTask branchId={branchId} people={people} onDone={() => void qc.invalidateQueries({ queryKey: ['team-tasks'] })} /></div>}
+          {<div className="mt-2"><QuickTask branchId={branchId} people={people} onDone={() => void qc.invalidateQueries({ queryKey: ['team-tasks'] })} /></div>}
         </div>
 
-        {isAdmin && <RulesEditor branchId={branchId} people={people} />}
+        {<RulesEditor branchId={branchId} people={people} />}
 
-        {isAdmin && others.length > 0 && people.length > 0 && (
+        {others.length > 0 && people.length > 0 && (
           <div className="flex flex-wrap items-center gap-3 border-t border-border/60 pt-4 text-sm">
             <span className="font-semibold">Copy this team to</span>
             <Select className="h-10 w-48" aria-label="Copy to branch" value={copy.to} onChange={(e) => setCopy({ ...copy, to: e.target.value })}><option value="">Choose branch</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select>

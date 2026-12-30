@@ -1,20 +1,17 @@
 import { Copy } from 'lucide-react';
 import { Button, useUi } from '@/components/ui';
-import { usePermissions, useSession } from '@/lib/api';
+import { useSession } from '@/lib/api';
 import { useBranchScope } from '@/lib/branch';
 
-/** One shared link, or one link per branch, depending on the owner's setting. Employees only get their branch. */
+/** One link per branch. A branch manager only gets their own. */
 export function EnquiryLinks() {
   const { toast } = useUi();
   const { session } = useSession();
-  const { permissions } = usePermissions();
   const { activeBranches, info } = useBranchScope();
   const slug = session?.slug;
   if (!slug) return <p className="text-sm text-text-secondary">Your business link is not ready yet. Reload the page.</p>;
   const base = `${window.location.origin}${window.location.pathname.replace(/index\.html$/, '')}#/enquiry/${encodeURIComponent(slug)}`;
-  const links = permissions.oneLink
-    ? [{ name: 'All branches (customer chooses)', url: base }]
-    : activeBranches.filter((b) => !info.myBranchId || b.id === info.myBranchId).map((b) => ({ name: b.name, url: `${base}/${b.id}` }));
+  const links = activeBranches.filter((b) => !info.myBranchId || b.id === info.myBranchId).map((b) => ({ name: b.name, url: `${base}/${b.id}` }));
   const copy = async (url: string) => {
     try { await navigator.clipboard.writeText(url); toast('Link copied.'); } catch { toast('Copy is blocked. Select the link and copy it by hand.', 'error'); }
   };

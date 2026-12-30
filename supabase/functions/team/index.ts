@@ -10,15 +10,19 @@ const env = (k: string) => Deno.env.get(k) ?? '';
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+  const missing = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'].filter((k) => !env(k));
+  if (missing.length) return json({ error: `Notifications are not set up. Missing secrets: ${missing.join(', ')}` }, 500);
   webpush.setVapidDetails(env('VAPID_SUBJECT'), env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'));
 
+  let lastError = '';
   const push = async (users: string[], title: string, body: string, url = './#/my-tasks') => {
     if (!users.length) return 0;
     const { data } = await admin.from('push_subs').select('*').in('user_id', users);
     let sent = 0;
+    lastError = '';
     for (const s of data ?? []) {
-      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title, body, url })); sent++; }
-      catch (e) { if ([404, 410].includes((e as { statusCode?: number }).statusCode ?? 0)) await admin.from('push_subs').delete().eq('endpoint', s.endpoint); }
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title, body, url }), { TTL: 86400, urgency: 'high' }); sent++; }
+      catch (e) { lastError = `${(e as { statusCode?: number }).statusCode ?? ''} ${(e as Error).message}`; console.error('push failed', lastError); if ([404, 410].includes((e as { statusCode?: number }).statusCode ?? 0)) await admin.from('push_subs').delete().eq('endpoint', s.endpoint); }
     }
     return sent;
   };
@@ -52,9 +56,15 @@ Deno.serve(async (req) => {
 
   if (body.action === 'key') return json({ key: env('VAPID_PUBLIC_KEY') });
 
+  if (body.action === 'test') {
+    const sent = await push([u.user.id], 'Eventora OS', 'Notifications are working on this device.', './');
+    return sent ? json({ sent }) : json({ error: lastError ? `The push service refused it: ${lastError}` : 'This account has no saved device. Turn on notifications first.' }, 400);
+  }
+
   if (body.action === 'login') {
     const { data: ctx } = await caller.rpc('my_context');
-    if (ctx?.role !== 'admin') return json({ error: 'Only the owner can create logins.' }, 403);
+    // database rules limit a branch manager (staff) to people of their own branch
+    if (ctx?.role !== 'admin' && ctx?.role !== 'staff') return json({ error: 'Only the owner or branch manager can create logins.' }, 403);
     const { data: p } = await caller.from('branch_people').select('id, user_id').eq('id', String(body.personId)).eq('tenant_id', ctx.tenantId).maybeSingle();
     if (!p) return json({ error: 'Person not found.' }, 404);
     const email = String(body.email ?? '').trim().toLowerCase(), password = String(body.password ?? '');
@@ -76,11 +86,12 @@ Deno.serve(async (req) => {
   if (body.action === 'done' && task.done_at) {
     const { data: t } = await admin.from('branch_tasks').update({ done_notified_at: new Date().toISOString() }).eq('id', task.id).is('done_notified_at', null).select().maybeSingle();
     if (!t?.person_id) return json({ sent: 0 });
-    const { data: p } = await admin.from('branch_people').select('name, role, manager_id').eq('id', t.person_id).single();
-    const { data: boss } = p?.manager_id ? await admin.from('branch_people').select('user_id').eq('id', p.manager_id).maybeSingle() : { data: null };
-    let to = boss?.user_id ? [boss.user_id as string] : [];
-    if (!to.length) { const { data: owners } = await admin.from('members').select('user_id').eq('tenant_id', t.tenant_id).eq('role', 'admin'); to = (owners ?? []).map((o) => o.user_id); }
-    return json({ sent: await push(to, 'Task completed', `${t.title} · ${p?.name || p?.role}`) });
+    const { data: p } = await admin.from('branch_people').select('name, role').eq('id', t.person_id).single();
+    const { data: main } = await admin.from('branches').select('id').eq('tenant_id', t.tenant_id).eq('is_main', true).maybeSingle();
+    const { data: all } = await admin.from('members').select('user_id, role, branch_id, active').eq('tenant_id', t.tenant_id);
+    let to = (all ?? []).filter((m) => m.active && m.role === 'staff' && (m.branch_id ?? main?.id) === t.branch_id).map((m) => m.user_id as string);
+    if (!to.length) to = (all ?? []).filter((m) => m.role === 'admin').map((m) => m.user_id as string);
+    return json({ sent: await push(to, 'Task completed', `${t.title} · ${p?.name || p?.role}`, './#/admin/team-tasks') });
   }
   return json({ error: 'Unknown action.' }, 400);
 });

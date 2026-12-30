@@ -11,6 +11,7 @@ import { useRealtimeSync } from '@/lib/realtime';
 import { LiveStatusPill } from '@/components/LiveStatus';
 import { Button, useUi } from '@/components/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import { disablePush } from '@/lib/team';
 import { keys, signOut, usePlans, useSession, useSubscription } from '@/lib/api';
 import { planName } from '@/lib/plans';
 import { statusLine } from '@/pages/admin/BillingPage';
@@ -155,7 +156,7 @@ export function AdminLayout({ children, ownerOnly = false, platformOnly = false 
   const locked = Boolean(sub && !sub.writable) && !viewing;
   const exitView = async () => { try { await platformViewEnd(); } catch (e) { toast(e instanceof Error ? e.message : 'Could not leave the client view.', 'error'); return; } qc.clear(); navigate('/admin/platform'); };
   const canUsePlatform = Boolean(session.platform) && location === '/admin/platform';
-  const doSignOut = async () => { try { window.sessionStorage.removeItem('eventora-welcomed'); } catch { /* ignore */ } await signOut(); qc.clear(); toast('Signed out', 'info'); navigate('/login'); };
+  const doSignOut = async () => { try { window.sessionStorage.removeItem('eventora-welcomed'); } catch { /* ignore */ } await disablePush().catch(() => {}); await signOut(); qc.clear(); toast('Signed out', 'info'); navigate('/login'); };
   if (locked && !isAdmin) return <LockScreen onSignOut={async () => { await signOut(); qc.clear(); navigate('/login'); }} />;
   if (locked && isAdmin && location !== '/admin/billing' && location !== '/admin/account' && location !== '/admin/messages' && !canUsePlatform) return <Redirect to="/admin/billing" />;
   if (platformOnly && !session.platform) return <PlatformDenied email={session.email} onSignOut={async () => { await signOut(); qc.clear(); navigate('/login'); }} />;
@@ -204,7 +205,7 @@ export function AdminLayout({ children, ownerOnly = false, platformOnly = false 
           {!compact && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-text">{displayName(session)}</p>
-              <p className="truncate text-[10px] uppercase tracking-wide text-gold">{session.tenantName ? `${session.tenantName} · ` : ''}{viewing ? 'Viewing (read-only)' : isAdmin ? 'Owner' : 'Employee'}</p>
+              <p className="truncate text-[10px] uppercase tracking-wide text-gold">{session.tenantName ? `${session.tenantName} · ` : ''}{viewing ? 'Viewing (read-only)' : isAdmin ? 'Owner' : 'Branch manager'}</p>
             </div>
           )}
           {!compact && <button type="button" onClick={() => void doSignOut()} aria-label="Sign out" title="Sign out" className="grid size-8 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-white/10 hover:text-gold"><LogOut size={15} /></button>}
