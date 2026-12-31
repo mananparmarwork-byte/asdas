@@ -1,7 +1,8 @@
 import { NotifyButton } from '@/components/NotifyButton';
-import { ViewPhoto } from '@/components/TaskPhoto';
+import { TaskRow } from '@/components/TaskRow';
+import { StaffBoard } from '@/components/StaffBoard';
 import { RepeatingTasks, todayKey } from '@/components/RepeatingTasks';
-import { AttendanceToday, TodayBoard } from '@/components/TeamDay';
+import { AttendanceToday } from '@/components/TeamDay';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, CardHeader, Input, Select, Spinner, useUi, Modal } from '@/components/ui';
@@ -49,7 +50,8 @@ function BranchTeam({ view, branchId, name, others, allPeople, allTasks }: { vie
   const [person, setPerson] = useState({ role: '', name: '', phone: '', email: '', password: '' });
   const [adding, setAdding] = useState(false);
   const [typing, setTyping] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
+  const [tab, setTab] = useState<'today' | 'daily' | 'auto'>('today');
+  const [editing, setEditing] = useState<{ id: string; title: string; who: string } | null>(null);
   const photos = useQuery({ queryKey: ['photo-ids'], retry: false, refetchInterval: 5000, queryFn: async () => (check(await db().from('task_photos').select('task_id')) as { task_id: string }[]).map((x) => x.task_id) });
   const today = new Date().setHours(0, 0, 0, 0);
   const [login, setLogin] = useState({ id: '', email: '', password: '' });
@@ -132,7 +134,7 @@ function BranchTeam({ view, branchId, name, others, allPeople, allTasks }: { vie
     <Card>
       <CardHeader title={name} subtitle={`${people.length} in team · ${tasks.filter((t) => !t.done_at).length} open tasks`} />
       <div className="space-y-6 p-5">
-        {view === 'work' && <><TodayBoard people={people.filter((p) => !p.can_manage)} tasks={tasks} /></>}
+        {view === 'work' && <StaffBoard people={people.filter((p) => !p.can_manage)} tasks={tasks} photoIds={photos.data ?? []} />}
         {view === 'people' && <AttendanceToday people={people.filter((p) => !p.can_manage)} />}
         {view === 'people' && <div>
           <p className="mb-2 text-sm font-semibold text-text">Employees</p>
@@ -148,25 +150,28 @@ function BranchTeam({ view, branchId, name, others, allPeople, allTasks }: { vie
           </div></div>}
         </div>}
 
-        {view === 'work' && <div className="grid items-start gap-6 lg:grid-cols-2"><div className="min-w-0">
-          <p className="mb-2 text-sm font-semibold text-text">Checklist</p>
-          <ul className="space-y-2">{tasks.filter((t) => !t.rule_id && !t.auto_key?.endsWith(todayKey())).sort((a, b) => Number(Boolean(a.done_at)) - Number(Boolean(b.done_at))).map((t) => (
-            <li key={t.id} className={`flex flex-wrap items-center gap-3 rounded-xl border border-l-4 border-border px-4 py-3 text-sm ${t.done_at ? 'border-l-success bg-surface-hover' : 'border-l-gold'}`}>
-              <input type="checkbox" className="size-4" aria-label={`Done: ${t.title}`} checked={Boolean(t.done_at)} onChange={(e) => update('branch_tasks', t.id, { done_at: e.target.checked ? new Date().toISOString() : null })} />
-              <span className="min-w-40 flex-1"><span className={t.done_at ? 'line-through' : ''}>{t.title}</span><span className="block text-xs text-text-secondary">{[t.event_note, t.done_at && `Completed at ${new Date(t.done_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`].filter(Boolean).join(' · ')}</span></span>
-              {photos.data?.includes(t.id) && <ViewPhoto taskId={t.id} name={people.find((p) => p.id === t.person_id)?.name || ''} />}
-              {t.needs_photo && !t.done_at && !photos.data?.includes(t.id) && <span className="text-xs text-text-secondary">Photo needed</span>}
-              <Select className="h-9 w-44" aria-label="Assigned to" value={t.person_id ?? ''} onChange={(e) => update('branch_tasks', t.id, { person_id: e.target.value || null })}><option value="">Unassigned</option>{options}</Select>
-              <button type="button" className="text-xs font-semibold text-gold" onClick={() => setEditing({ id: t.id, title: t.title })}>Edit</button>
-              {<button type="button" className="text-xs text-error" onClick={() => void remove('branch_tasks', t.id, t.title)}>Remove</button>}
-            </li>
-          ))}</ul>
+        {view === 'work' && <div>
+          <div role="tablist" aria-label="Task lists" className="mb-1 flex gap-5 border-b border-border">
+            {([['today', 'Today'], ['daily', 'Every day'], ['auto', 'Automatic']] as const).map(([k, text]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`border-b-2 py-2 text-sm font-semibold ${tab === k ? 'border-gold text-text' : 'border-transparent text-text-secondary'}`}>{text}</button>)}
+          </div>
+          {tab === 'today' && (() => {
+            const mine = tasks.filter((t) => !t.rule_id && !t.auto_key?.endsWith(todayKey()));
+            const row = (t: Task) => { const p = people.find((x) => x.id === t.person_id); return (
+              <TaskRow key={t.id} title={t.title} detail={[p ? label(p) : 'Unassigned', t.event_note].filter(Boolean).join(' · ')} task={t} needsPhoto={Boolean(t.needs_photo)} hasPhoto={Boolean(photos.data?.includes(t.id))} who={p?.name || ''}
+                onToggle={(done) => update('branch_tasks', t.id, { done_at: done ? new Date().toISOString() : null })} onEdit={() => setEditing({ id: t.id, title: t.title, who: t.person_id ?? '' })} onRemove={() => void remove('branch_tasks', t.id, t.title)} />
+            ); };
+            const done = mine.filter((t) => t.done_at);
+            return <>
+              {!mine.some((t) => !t.done_at) && <p className="py-3 text-sm text-text-secondary">Nothing pending.</p>}
+              <ul>{mine.filter((t) => !t.done_at).map(row)}</ul>
+              {done.length > 0 && <details className="border-t border-border/70 py-3"><summary className="cursor-pointer text-sm font-semibold text-text-secondary">Completed ({done.length})</summary><ul>{done.map(row)}</ul></details>}
+            </>;
+          })()}
           {typing && <Modal title="New task" onClose={() => setTyping(false)}><div className="p-5"><QuickTask branchId={branchId} people={people} onDone={() => { setTyping(false); void qc.invalidateQueries({ queryKey: ['team-tasks'] }); }} /></div></Modal>}
-          {editing && <Modal title="Edit task" onClose={() => setEditing(null)}><form className="flex gap-3 p-5" onSubmit={(e) => { e.preventDefault(); if (editing.title.trim()) { update('branch_tasks', editing.id, { title: editing.title.trim() }); setEditing(null); } }}>
-            <Input className="h-10 flex-1" aria-label="Task" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /><Button variant="gold" type="submit">Save</Button></form></Modal>}
-        </div>
+          {editing && <Modal title="Edit task" onClose={() => setEditing(null)}><form className="flex flex-wrap gap-3 p-5" onSubmit={(e) => { e.preventDefault(); if (editing.title.trim()) { update('branch_tasks', editing.id, { title: editing.title.trim(), person_id: editing.who || null }); setEditing(null); } }}>
+            <Input className="h-10 flex-1" aria-label="Task" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /><Select className="h-10 w-44" aria-label="Assigned to" value={editing.who} onChange={(e) => setEditing({ ...editing, who: e.target.value })}><option value="">Unassigned</option>{options}</Select><Button variant="gold" type="submit">Save</Button></form></Modal>}
 
-        <RepeatingTasks branchId={branchId} people={people.filter((p) => !p.can_manage)} tasks={tasks} photoIds={photos.data ?? []} onNewTask={() => setTyping(true)} onToggle={(id, done) => update('branch_tasks', id, { done_at: done ? new Date().toISOString() : null })} />
+        <RepeatingTasks show={tab} branchId={branchId} people={people.filter((p) => !p.can_manage)} tasks={tasks} photoIds={photos.data ?? []} onNewTask={() => setTyping(true)} onToggle={(id, done) => update('branch_tasks', id, { done_at: done ? new Date().toISOString() : null })} />
         </div>}
 
         {view === 'people' && others.length > 0 && people.length > 0 && (

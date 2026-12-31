@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PersonOptions } from '@/components/TaskForms';
-import { ViewPhoto } from '@/components/TaskPhoto';
+import { TaskRow } from '@/components/TaskRow';
 import { TimePicker } from '@/components/TimePicker';
 import { Button, Input, Modal, Select, useUi } from '@/components/ui';
 import { check, db, label, type Person, type Rule, type Task } from '@/lib/team';
@@ -16,10 +16,10 @@ const clock = (t: string) => new Date(`2000-01-01T${t}`).toLocaleTimeString('en-
 const NEW_DAILY = { id: '', title: '', who: '', at: '09:00', photo: false };
 const NEW_RULE = { id: '', title: '', who: '', anchor: 'before_start', mins: '120', time: '10:00', notice: '1' };
 
-type Props = { branchId: string; people: Person[]; tasks: Task[]; photoIds: string[]; onNewTask?: () => void; onToggle?: (taskId: string, done: boolean) => void; rulesOnly?: boolean };
+type Props = { branchId: string; people: Person[]; tasks: Task[]; photoIds: string[]; onNewTask?: () => void; onToggle?: (taskId: string, done: boolean) => void; rulesOnly?: boolean; show?: 'today' | 'daily' | 'auto' };
 
 /** Daily and automatic tasks with today's status, plus the one row of "add" buttons. */
-export function RepeatingTasks({ branchId, people, tasks, photoIds, onNewTask, onToggle, rulesOnly }: Props) {
+export function RepeatingTasks({ branchId, people, tasks, photoIds, onNewTask, onToggle, rulesOnly, show = 'auto' }: Props) {
   const { toast, confirm } = useUi();
   const [daily, setDaily] = useState<typeof NEW_DAILY | null>(null);
   const [rule, setRule] = useState<typeof NEW_RULE | null>(null);
@@ -31,20 +31,10 @@ export function RepeatingTasks({ branchId, people, tasks, photoIds, onNewTask, o
   };
   const who = (id: string) => { const p = people.find((x) => x.id === id); return p ? label(p) : 'Unassigned'; };
 
-  const row = (key: string, title: string, detail: string, task: Task | undefined, needsPhoto: boolean, edit: () => void, del: () => void) => {
-    const done = Boolean(task?.done_at);
-    const status = !task ? 'Not due yet' : done ? `Completed at ${new Date(task.done_at!).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : task.due_at && Date.parse(task.due_at) < Date.now() ? 'Late' : 'Pending';
-    return (
-      <li key={key} className={`flex flex-wrap items-center gap-3 rounded-xl border border-l-4 border-border px-4 py-3 text-sm ${done ? 'border-l-success bg-surface-hover' : status === 'Late' ? 'border-l-error' : 'border-l-gold'}`}>
-        <input type="checkbox" className="size-4" aria-label={`Done: ${title}`} disabled={!task || !onToggle} checked={done} onChange={(e) => task && onToggle?.(task.id, e.target.checked)} />
-        <span className="min-w-40 flex-1"><span className={done ? 'line-through' : ''}>{title}</span><span className="block text-xs text-text-secondary">{detail} · {status}</span></span>
-        {task && photoIds.includes(task.id) && <ViewPhoto taskId={task.id} name={who(task.person_id ?? '')} />}
-        {needsPhoto && !done && !(task && photoIds.includes(task.id)) && <span className="text-xs text-text-secondary">Photo needed</span>}
-        <button type="button" className="text-xs font-semibold text-gold" onClick={edit}>Edit</button>
-        <button type="button" className="text-xs text-error" onClick={del}>Remove</button>
-      </li>
-    );
-  };
+  const row = (key: string, title: string, detail: string, task: Task | undefined, needsPhoto: boolean, onEdit: () => void, onRemove: () => void) => (
+    <TaskRow key={key} title={title} detail={detail} task={task} needsPhoto={needsPhoto} hasPhoto={Boolean(task && photoIds.includes(task.id))} who={who(task?.person_id ?? '')}
+      onToggle={task && onToggle ? (done) => onToggle(task.id, done) : undefined} onEdit={onEdit} onRemove={onRemove} />
+  );
 
   const saveDaily = (f: typeof NEW_DAILY) => act(async () => {
     const data = { person_id: f.who, title: f.title.trim(), at_time: f.at, needs_photo: f.photo };
@@ -59,31 +49,29 @@ export function RepeatingTasks({ branchId, people, tasks, photoIds, onNewTask, o
 
   return (
     <>
-      <div className="min-w-0 space-y-4">
-        {!rulesOnly && <div>
-          <p className="mb-2 text-sm font-semibold text-text">Every day</p>
+      <div>
+        {show === 'daily' && <div>
           {dailies.error && <p className="text-sm text-error">{dailies.error.message}</p>}
           {dailies.data?.length === 0 && <p className="text-sm text-text-secondary">No daily tasks yet.</p>}
-          <ul className="space-y-2">{dailies.data?.map((d) => row(d.id, d.title, `${who(d.person_id)} · by ${clock(d.at_time)}`, tasks.find((t) => t.auto_key === `daily:${d.id}:${todayKey()}`), Boolean(d.needs_photo),
+          <ul>{dailies.data?.map((d) => row(d.id, d.title, `${who(d.person_id)} · by ${clock(d.at_time)}`, tasks.find((t) => t.auto_key === `daily:${d.id}:${todayKey()}`), Boolean(d.needs_photo),
             () => setDaily({ id: d.id, title: d.title, who: d.person_id, at: d.at_time.slice(0, 5), photo: Boolean(d.needs_photo) }), () => void remove('daily_tasks', d.id, d.title)))}</ul>
         </div>}
-        <div>
-          <p className="mb-2 text-sm font-semibold text-text">Automatic</p>
+        {show === 'auto' && <div>
           {rules.error && <p className="text-sm text-error">{rules.error.message}</p>}
           {rules.data?.length === 0 && <p className="text-sm text-text-secondary">No automatic tasks yet.</p>}
-          <ul className="space-y-2">{rules.data?.flatMap((r) => {
+          <ul>{rules.data?.flatMap((r) => {
             const made = tasks.filter((t) => t.rule_id === r.id);
             const when = r.anchor === 'daily' ? `daily by ${clock(r.daily_time)}` : `${span(r.minutes)} ${ANCHORS[r.anchor]}`;
             return (made.length ? made : [undefined]).map((t) => row(t?.id ?? r.id, r.title, [who(r.person_id), when, t?.event_note].filter(Boolean).join(' · '), t, false,
               () => setRule({ id: r.id, title: r.title, who: r.person_id ?? '', anchor: r.anchor, mins: String(r.minutes), time: r.daily_time.slice(0, 5), notice: String(r.notice / 60) }), () => void remove('task_rules', r.id, r.title)));
           })}</ul>
-        </div>
+        </div>}
       </div>
 
-      <div className="flex flex-wrap gap-3 border-t border-border/60 pt-4 lg:col-span-2">
+      <div className="sticky bottom-0 z-20 flex flex-wrap justify-end gap-3 border-t border-border/60 bg-surface py-3">
+        {!rulesOnly && <Button variant="outline" onClick={() => setDaily(NEW_DAILY)}>+ Daily task</Button>}
+        <Button variant="outline" onClick={() => setRule(NEW_RULE)}>+ Automatic task</Button>
         {onNewTask && <Button variant="gold" onClick={onNewTask}>+ New task</Button>}
-        {!rulesOnly && <Button variant="gold" onClick={() => setDaily(NEW_DAILY)}>+ Daily task</Button>}
-        <Button variant="gold" onClick={() => setRule(NEW_RULE)}>+ Automatic task</Button>
       </div>
 
       {daily && <Modal title={daily.id ? 'Edit daily task' : 'New daily task'} onClose={() => setDaily(null)}><div className="flex flex-wrap items-center gap-3 p-5">

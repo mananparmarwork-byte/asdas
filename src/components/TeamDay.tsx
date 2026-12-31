@@ -41,25 +41,3 @@ export function AttendanceToday({ people }: { people: Person[] }) {
   );
 }
 
-/** One tile per employee: what is done, waiting and late right now. */
-export function TodayBoard({ people, tasks }: { people: Person[]; tasks: Task[] }) {
-  if (!people.length) return null;
-  return (
-      <div>
-      <p className="mb-2 text-sm font-semibold text-text">Today’s tasks</p>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{people.map((p) => {
-        const mine = tasks.filter((t) => t.person_id === p.id);
-        const done = mine.filter((t) => t.done_at).length;
-        const late = mine.filter((t) => !t.done_at && t.due_at && Date.parse(t.due_at) < Date.now()).length;
-        return (
-          <li key={p.id} className={`rounded-xl border border-l-4 border-border p-3 ${late ? 'border-l-error' : mine.length && done === mine.length ? 'border-l-success' : 'border-l-gold'}`}>
-            <strong className="block truncate text-sm text-text">{label(p)}</strong>
-            <span className="text-xs text-text-secondary">{mine.length ? `${done} done · ${mine.length - done} pending` : 'No tasks today'}</span>
-            {mine.some((t) => !t.done_at && t.event_note.startsWith('⚠')) && <span className="block text-xs font-semibold text-error">Needs help</span>}
-            {late > 0 && <span className="ml-2 text-xs font-semibold text-error">{late} late</span>}
-          </li>
-        );
-      })}</ul>
-      </div>
-  );
-}

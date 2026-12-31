@@ -98,6 +98,14 @@ Deno.serve(async (req) => {
   // the caller's own permissions decide whether this task is visible to them
   const { data: task } = await caller.from('branch_tasks').select('*').eq('id', String(body.taskId)).maybeSingle();
   if (!task) return json({ error: 'Task not found.' }, 404);
+  if (body.action === 'remind') {
+    const { data: ctx } = await caller.rpc('my_context');
+    const { data: me } = await admin.from('branch_people').select('can_manage').eq('user_id', u.user.id).maybeSingle();
+    if (ctx?.role !== 'admin' && ctx?.role !== 'staff' && !me?.can_manage) return json({ error: 'Only the owner or a manager can send reminders.' }, 403);
+    if (task.done_at || !task.person_id) return json({ error: 'This task is already done or has no person.' }, 400);
+    const { data: p } = await admin.from('branch_people').select('user_id').eq('id', task.person_id).maybeSingle();
+    return json({ sent: await push(p?.user_id ? [p.user_id] : [], 'Reminder', task.title) });
+  }
   if (body.action === 'notify') return json({ sent: await sendTask(task.id) });
   if (body.action === 'done' && task.done_at) {
     const { data: t } = await admin.from('branch_tasks').update({ done_notified_at: new Date().toISOString() }).eq('id', task.id).is('done_notified_at', null).select().maybeSingle();
