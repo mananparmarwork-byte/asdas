@@ -5,25 +5,27 @@ import { check, db, label, type Person, type Task } from '@/lib/team';
 
 /** Who has checked in and out today, with their photos. */
 export function AttendanceToday({ people }: { people: Person[] }) {
-  const shift = useQuery({ queryKey: ['team-shift'], refetchInterval: 5000, retry: false, queryFn: async () =>
-    check(await db().from('attendance').select('person_id, in_at, out_at').eq('day', new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))) as { person_id: string; in_at: string; out_at: string | null }[] });
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const [day, setDay] = useState(today);
+  const shift = useQuery({ queryKey: ['team-shift', day], refetchInterval: 5000, retry: false, queryFn: async () =>
+    check(await db().from('attendance').select('person_id, in_at, out_at').eq('day', day)) as { person_id: string; in_at: string; out_at: string | null }[] });
   const [photo, setPhoto] = useState<{ src: string; caption: string } | null>(null);
-  const pics = useQuery({ queryKey: ['shift-pics'], refetchInterval: 5000, retry: false, queryFn: async () => {
-    const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const pics = useQuery({ queryKey: ['shift-pics', day], refetchInterval: 5000, retry: false, queryFn: async () => {
     const ids = async (c: string) => (check(await db().from('attendance').select('person_id').eq('day', day).not(c, 'is', null)) as { person_id: string }[]).map((x) => x.person_id);
     return { in: await ids('in_photo'), out: await ids('out_photo') };
   } });
   const view = async (id: string, column: 'in_photo' | 'out_photo') => {
-    const { data } = await db().from('attendance').select(column).eq('person_id', id).eq('day', new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })).maybeSingle();
+    const { data } = await db().from('attendance').select(column).eq('person_id', id).eq('day', day).maybeSingle();
     const src = (data as Record<string, string | null> | null)?.[column];
-    if (src) setPhoto({ src, caption: `${label(people.find((p) => p.id === id)!)} · ${column === 'in_photo' ? 'Check in' : 'Check out'} · ${new Date().toLocaleDateString('en-IN')}` });
+    if (src) setPhoto({ src, caption: `${label(people.find((p) => p.id === id)!)} · ${column === 'in_photo' ? 'Check in' : 'Check out'} · ${new Date(day).toLocaleDateString('en-IN')}` });
   };
   const clock = (d: string) => new Date(d).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
   if (!people.length) return null;
   return (
     <>
       <section aria-label="Attendance" className="rounded-2xl border-2 border-info/40 bg-surface-hover p-4">
-        <p className="mb-3 text-base font-semibold text-text">🕒 Attendance today <span className="text-xs font-normal text-text-secondary">· {people.filter((p) => shift.data?.some((x) => x.person_id === p.id)).length} of {people.length} checked in</span></p>
+        <p className="mb-3 text-base font-semibold text-text">🕒 {day === today ? 'Attendance today' : `Attendance on ${new Date(day).toLocaleDateString('en-IN')}`} <span className="text-xs font-normal text-text-secondary">· {people.filter((p) => shift.data?.some((x) => x.person_id === p.id)).length} of {people.length} checked in</span></p>
+        <label className="mb-2 flex items-center gap-2 text-xs text-text-secondary">Date <input type="date" className="rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text" value={day} max={today} onChange={(e) => setDay(e.target.value || today)} /></label>
         <ul className="divide-y divide-border">{people.map((p) => { const s = shift.data?.find((x) => x.person_id === p.id); return (
           <li key={p.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
             <span className="min-w-40 flex-1 font-semibold text-text">{label(p)}</span>

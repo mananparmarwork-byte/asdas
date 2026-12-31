@@ -24,7 +24,7 @@ export function TaskRow({ title, detail, task, hasPhoto, needsPhoto, who, onTogg
   const help = !done && Boolean(task?.event_note.startsWith('⚠'));
   const [status, tone] = !task ? ['Not due yet', 'text-text-secondary'] : done ? [`Done ${timeOf(task.done_at!)}`, 'text-success'] : help ? ['Needs help', 'text-error'] : late ? ['Late', 'text-error'] : ['Pending', 'text-gold'];
   return (
-    <li className="flex items-center gap-3 border-b border-border/70 py-3 text-sm last:border-b-0">
+    <li className={`my-2 flex items-center gap-3 rounded-xl border-l-4 px-3 py-3 text-sm ${!task ? 'border-l-border bg-surface-hover' : done ? 'border-l-success bg-success/10' : late || help ? 'border-l-error bg-error/10' : 'border-l-info bg-info/10'}`}>
       <input type="checkbox" className="size-4 shrink-0" aria-label={`Done: ${title}`} disabled={!task || !onToggle} checked={done} onChange={(e) => onToggle?.(e.target.checked)} />
       <span className="min-w-0 flex-1">
         <span className={`block break-words ${done ? 'text-text-secondary line-through' : 'text-text'}`}>{title}</span>

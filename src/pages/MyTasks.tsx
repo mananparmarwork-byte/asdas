@@ -8,7 +8,7 @@ import { CameraShot } from '@/components/CameraShot';
 import { Ringer } from '@/components/Ringer';
 import { QuickTask } from '@/components/TaskForms';
 import { RepeatingTasks } from '@/components/RepeatingTasks';
-import { Button, Card, CardHeader, useUi } from '@/components/ui';
+import { Button, Card, CardHeader, Modal, useUi } from '@/components/ui';
 import { callTeam, check, db, disablePush, hasPhone, label, tel, wa, type Person, type Task } from '@/lib/team';
 
 /** The team member's own page: sign in, get notifications, finish tasks. Managers also assign tasks here. */
@@ -29,7 +29,7 @@ export function MyTasks() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ['my-tasks'] });
   const attempt = async (job: () => Promise<unknown>, ok?: string) => { try { await job(); if (ok) toast(ok); refresh(); } catch (e) { toast((e as Error).message, 'error'); } };
 
-  const frame = (children: React.ReactNode) => <main className="mx-auto min-h-dvh max-w-2xl space-y-5 bg-page px-4 py-6">{children}</main>;
+  const frame = (children: React.ReactNode) => <main className="mx-auto min-h-dvh max-w-md space-y-3 bg-page px-3 py-3">{children}</main>;
 
   const [lang, setLang] = useState<Lang>(() => { try { const v = localStorage.getItem('lang'); return v === 'hi' || v === 'gu' ? v : 'en'; } catch { return 'en'; } });
   const w = words[lang];
@@ -38,6 +38,7 @@ export function MyTasks() {
   const photos = useQuery({ queryKey: ['my-photos', uid], enabled: Boolean(uid), refetchInterval: 5000, retry: false, queryFn: async () =>
     check(await db().from('task_photos').select('task_id')) as { task_id: string }[] });
   const [camera, setCamera] = useState('');
+  const [settings, setSettings] = useState(false);
   const people = q.data?.people ?? [];
   const tasks = q.data?.tasks ?? [];
   const me = people.find((p) => p.user_id === uid);
@@ -65,36 +66,40 @@ export function MyTasks() {
   return frame(<>
     <Ringer />
     {camera && <CameraShot title={`${me?.name || me?.role || ''} · ${camera}`} onClose={() => setCamera('')} onShot={(photo) => { setCamera(''); void attempt(async () => { check(await db().rpc('tap_attendance', { photo })); await shift.refetch(); }, '✓'); }} />}
-    <div className="flex flex-wrap items-center gap-2">
-      <h1 className="mr-auto text-xl font-semibold text-text">{me ? label(me) : w.tasks}</h1>
-      <select aria-label="Language" className="rounded-lg border border-border bg-surface px-2 py-1 text-sm" value={lang} onChange={(e) => { setLang(e.target.value as Lang); try { localStorage.setItem('lang', e.target.value); } catch { /* private mode */ } }}><option value="en">English</option><option value="hi">हिन्दी</option><option value="gu">ગુજરાતી</option></select>
-      <Button size="sm" variant="ghost" onClick={() => void attempt(async () => { await disablePush(); await db().auth.signOut(); qc.clear(); })}>{w.out}</Button>
-    </div>
-    <NotifyButton on={w.notify} off={w.notifyOff} className="h-14 w-full text-base" />
-    {mine.length > 0 && <div>
-      <p className="mb-1 text-sm font-semibold text-text">{completed} / {mine.length} {w.progress}</p>
-      <div className="h-3 overflow-hidden rounded-full bg-surface-hover"><div className="h-full bg-success transition-all" style={{ width: `${(completed / mine.length) * 100}%` }} /></div>
+    {(() => { const s = shift.data?.find((x) => x.person_id === me?.id); const at = (d?: string | null) => d ? new Date(d).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'; return (
+      <header className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-base font-semibold text-text">{me ? label(me) : w.tasks}</h1>
+          {me && <p className="text-xs text-text-secondary">{w.in} {at(s?.in_at)} · {w.leave} {at(s?.out_at)}</p>}
+        </div>
+        {me && <Button size="sm" variant={s ? 'outline' : 'gold'} disabled={Boolean(s?.out_at)} onClick={() => setCamera(!s ? w.in : w.leave)}>{!s ? w.in : s.out_at ? w.bye : w.leave}</Button>}
+        <Button size="sm" variant="ghost" aria-label="Settings" onClick={() => setSettings(true)}>⚙️</Button>
+      </header>
+    ); })()}
+    {typeof Notification !== 'undefined' && Notification.permission !== 'granted' && <NotifyButton on={w.notify} off={w.notifyOff} className="w-full" />}
+    {settings && <Modal title="⚙️" onClose={() => setSettings(false)}><div className="space-y-3 p-5">
+      <select aria-label="Language" className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm" value={lang} onChange={(e) => { setLang(e.target.value as Lang); try { localStorage.setItem('lang', e.target.value); } catch { /* private mode */ } }}><option value="en">English</option><option value="hi">हिन्दी</option><option value="gu">ગુજરાતી</option></select>
+      <NotifyButton on={w.notify} off={w.notifyOff} className="w-full" />
+      {boss && hasPhone(boss.phone) && <a className="block rounded-lg border border-border px-3 py-2 text-center text-sm font-semibold text-gold" href={tel(boss.phone)}>Call {label(boss)}</a>}
+      <Button variant="ghost" className="w-full" onClick={() => void attempt(async () => { await disablePush(); await db().auth.signOut(); qc.clear(); })}>{w.out}</Button>
+    </div></Modal>}
+    {mine.length > 0 && <div className="flex items-center gap-2 text-xs text-text-secondary">
+      <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-hover"><div className="h-full bg-success" style={{ width: `${(completed / mine.length) * 100}%` }} /></div>
+      {completed} / {mine.length} {w.progress}
     </div>}
     {q.error && <p className="text-sm text-error">{q.error.message}</p>}
     {q.data && !me && <p className="text-sm text-text-secondary">This login is not linked to a team member.</p>}
-    {boss && hasPhone(boss.phone) && <a className="inline-block text-sm font-semibold text-gold" href={tel(boss.phone)}>Call {label(boss)}</a>}
-    {me && (() => { const s = shift.data?.find((x) => x.person_id === me.id); const at = (d?: string | null) => d ? new Date(d).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'; return (
-      <section aria-label="Attendance" className="space-y-3 rounded-2xl border-2 border-info/40 bg-surface-hover p-4">
-        <p className="flex justify-between text-sm font-semibold text-text"><span>🕒 {w.in}: {at(s?.in_at)}</span><span>{w.leave}: {at(s?.out_at)}</span></p>
-        <Button variant={s ? 'outline' : 'gold'} className="h-16 w-full text-lg" disabled={Boolean(s?.out_at)} onClick={() => setCamera(!s ? w.in : w.leave)}>📷 {!s ? w.in : s.out_at ? w.bye : w.leave}</Button>
-      </section>
-    ); })()}
     <Card><CardHeader title={w.tasks} />
-      <ul className="divide-y divide-border/60">
+      <ul className="space-y-2 p-2">
         {mine.map((t) => (
-          <li key={t.id} className={`space-y-3 border-l-4 px-4 py-4 ${t.done_at ? 'border-l-success opacity-70' : t.due_at && Date.parse(t.due_at) < Date.now() ? 'border-l-error' : 'border-l-gold'}`}>
+          <li key={t.id} className={`space-y-2 rounded-xl border-l-4 p-3 ${t.done_at ? 'border-l-success bg-success/10' : t.event_note.startsWith('⚠') || (t.due_at && Date.parse(t.due_at) < Date.now()) ? 'border-l-error bg-error/10' : 'border-l-info bg-info/10'}`}>
             <div>
-              <strong className={`block text-lg text-text ${t.done_at ? 'line-through' : ''}`}>{t.title}</strong>
-              <span className="text-sm text-text-secondary">{[t.event_note, !t.done_at && t.due_at && `${w.by} ${new Date(t.due_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`].filter(Boolean).join(' · ')}</span>
+              <strong className={`block text-sm text-text ${t.done_at ? 'line-through' : ''}`}>{t.title}</strong>
+              <span className="text-xs text-text-secondary">{[t.event_note, !t.done_at && t.due_at && `${w.by} ${new Date(t.due_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`].filter(Boolean).join(' · ')}</span>
             </div>
             {!t.done_at && <TakePhoto taskId={t.id} name={me?.name || me?.role || ''} label={photos.data?.some((p) => p.task_id === t.id) ? w.retake : t.needs_photo ? w.photoMust : w.photoMay} onSaved={() => void photos.refetch()} />}
-            <Button variant={t.done_at ? 'outline' : 'gold'} className="h-12 w-full text-base" disabled={!t.done_at && t.needs_photo && !photos.data?.some((p) => p.task_id === t.id)} onClick={() => { const done = !t.done_at; void attempt(async () => { check(await db().rpc(done ? 'finish_task' : 'unfinish_task', { p: t.id })); refresh(); if (done) await callTeam({ action: 'done', taskId: t.id }); }, '✓'); }}>{t.done_at ? w.undo : `✓ ${w.done}`}</Button>
-            {!t.done_at && <select aria-label={w.cant} className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm" value="" onChange={(e) => { const reason = e.target.value; void attempt(async () => { check(await db().rpc('report_task', { p: t.id, reason })); refresh(); }, '✓'); }}>
+            <Button variant={t.done_at ? 'outline' : 'gold'} size="sm" className="w-full" disabled={!t.done_at && t.needs_photo && !photos.data?.some((p) => p.task_id === t.id)} onClick={() => { const done = !t.done_at; void attempt(async () => { check(await db().rpc(done ? 'finish_task' : 'unfinish_task', { p: t.id })); refresh(); if (done) await callTeam({ action: 'done', taskId: t.id }); }, '✓'); }}>{t.done_at ? w.undo : `✓ ${w.done}`}</Button>
+            {!t.done_at && <select aria-label={w.cant} className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-xs" value="" onChange={(e) => { const reason = e.target.value; void attempt(async () => { check(await db().rpc('report_task', { p: t.id, reason })); refresh(); }, '✓'); }}>
               <option value="" disabled>{w.cant}</option>{[w.material, w.help, w.time].map((r) => <option key={r}>{r}</option>)}
             </select>}
           </li>

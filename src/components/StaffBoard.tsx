@@ -46,7 +46,7 @@ export function StaffBoard({ people, tasks, photoIds }: { people: Person[]; task
         );
       })}</ul>
       {person && <Modal title={label(person)} onClose={() => setOpenId('')}>
-        <div className="space-y-4">
+        <div className="space-y-4 p-5">
           <p className="text-sm text-text-secondary">{times(person.id)}</p>
           <div className="flex flex-wrap gap-3">
             {hasPhone(person.phone) ? <a className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-text" href={tel(person.phone)}>Call</a> : <span className="text-xs text-text-secondary">Add a phone number to call.</span>}
