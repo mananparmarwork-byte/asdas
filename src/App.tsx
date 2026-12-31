@@ -126,6 +126,7 @@ export default function App() {
             <Route path="/admin/platform"><AdminLayout platformOnly><PlatformPage /></AdminLayout></Route>
             <Route path="/admin/activity"><AdminLayout ownerOnly><ActivityPage /></AdminLayout></Route>
             <Route path="/my-tasks"><MyTasks /></Route>
+            <Route path="/admin/employees"><AdminLayout><TeamTasks view="people" /></AdminLayout></Route>
             <Route path="/admin/team-tasks"><AdminLayout><TeamTasks /></AdminLayout></Route>
             <Route path="/admin/desk"><AdminLayout><Desk /></AdminLayout></Route>
             <Route path="/admin/pnl"><AdminLayout ownerOnly><PnL /></AdminLayout></Route>

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect } from 'wouter';
 import { words, type Lang } from '@/lib/words';
 import { TakePhoto } from '@/components/TaskPhoto';
+import { CameraShot } from '@/components/CameraShot';
 import { Ringer } from '@/components/Ringer';
 import { QuickTask, RulesEditor } from '@/components/TaskForms';
 import { Button, Card, CardHeader, useUi } from '@/components/ui';
@@ -32,9 +33,10 @@ export function MyTasks() {
   const [lang, setLang] = useState<Lang>(() => { try { const v = localStorage.getItem('lang'); return v === 'hi' || v === 'gu' ? v : 'en'; } catch { return 'en'; } });
   const w = words[lang];
   const shift = useQuery({ queryKey: ['my-shift', uid], enabled: Boolean(uid), refetchInterval: 5000, retry: false, queryFn: async () =>
-    check(await db().from('attendance').select('*').eq('day', new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))) as { person_id: string; in_at: string; out_at: string | null }[] });
+    check(await db().from('attendance').select('person_id, in_at, out_at').eq('day', new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))) as { person_id: string; in_at: string; out_at: string | null }[] });
   const photos = useQuery({ queryKey: ['my-photos', uid], enabled: Boolean(uid), refetchInterval: 5000, retry: false, queryFn: async () =>
     check(await db().from('task_photos').select('task_id')) as { task_id: string }[] });
+  const [camera, setCamera] = useState('');
   const people = q.data?.people ?? [];
   const tasks = q.data?.tasks ?? [];
   const me = people.find((p) => p.user_id === uid);
@@ -61,6 +63,7 @@ export function MyTasks() {
   if (!uid) return <Redirect to="/login" />;
   return frame(<>
     <Ringer />
+    {camera && <CameraShot title={`${me?.name || me?.role || ''} · ${camera}`} onClose={() => setCamera('')} onShot={(photo) => { setCamera(''); void attempt(async () => { check(await db().rpc('tap_attendance', { photo })); await shift.refetch(); }, '✓'); }} />}
     <div className="flex flex-wrap items-center gap-2">
       <h1 className="mr-auto text-xl font-semibold text-text">{me ? label(me) : w.tasks}</h1>
       <select aria-label="Language" className="rounded-lg border border-border bg-surface px-2 py-1 text-sm" value={lang} onChange={(e) => { setLang(e.target.value as Lang); try { localStorage.setItem('lang', e.target.value); } catch { /* private mode */ } }}><option value="en">English</option><option value="hi">हिन्दी</option><option value="gu">ગુજરાતી</option></select>
@@ -75,7 +78,7 @@ export function MyTasks() {
     {q.data && !me && <p className="text-sm text-text-secondary">This login is not linked to a team member.</p>}
     {boss && hasPhone(boss.phone) && <a className="inline-block text-sm font-semibold text-gold" href={tel(boss.phone)}>Call {label(boss)}</a>}
     {me && (() => { const s = shift.data?.find((x) => x.person_id === me.id); return (
-      <Button variant="gold" className="h-14 w-full text-base" disabled={Boolean(s?.out_at)} onClick={() => void attempt(async () => { check(await db().rpc('tap_attendance')); await shift.refetch(); })}>{!s ? w.in : s.out_at ? w.bye : w.leave}</Button>
+      <Button variant="gold" className="h-14 w-full text-base" disabled={Boolean(s?.out_at)} onClick={() => setCamera(!s ? w.in : w.leave)}>📷 {!s ? w.in : s.out_at ? w.bye : w.leave}</Button>
     ); })()}
     <Card><CardHeader title={w.tasks} />
       <ul className="divide-y divide-border/60">
@@ -85,7 +88,7 @@ export function MyTasks() {
               <strong className={`block text-lg text-text ${t.done_at ? 'line-through' : ''}`}>{t.title}</strong>
               <span className="text-sm text-text-secondary">{[t.event_note, !t.done_at && t.due_at && `${w.by} ${new Date(t.due_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`].filter(Boolean).join(' · ')}</span>
             </div>
-            {!t.done_at && <TakePhoto taskId={t.id} label={photos.data?.some((p) => p.task_id === t.id) ? w.retake : t.needs_photo ? w.photoMust : w.photoMay} onSaved={() => void photos.refetch()} />}
+            {!t.done_at && <TakePhoto taskId={t.id} name={me?.name || me?.role || ''} label={photos.data?.some((p) => p.task_id === t.id) ? w.retake : t.needs_photo ? w.photoMust : w.photoMay} onSaved={() => void photos.refetch()} />}
             <Button variant={t.done_at ? 'outline' : 'gold'} className="h-12 w-full text-base" disabled={!t.done_at && t.needs_photo && !photos.data?.some((p) => p.task_id === t.id)} onClick={() => { const done = !t.done_at; void attempt(async () => { check(await db().rpc(done ? 'finish_task' : 'unfinish_task', { p: t.id })); refresh(); if (done) await callTeam({ action: 'done', taskId: t.id }); }, '✓'); }}>{t.done_at ? w.undo : `✓ ${w.done}`}</Button>
             {!t.done_at && <select aria-label={w.cant} className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm" value="" onChange={(e) => { const reason = e.target.value; void attempt(async () => { check(await db().rpc('report_task', { p: t.id, reason })); refresh(); }, '✓'); }}>
               <option value="" disabled>{w.cant}</option>{[w.material, w.help, w.time].map((r) => <option key={r}>{r}</option>)}
