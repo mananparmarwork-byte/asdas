@@ -1,0 +1,48 @@
+.lp{--navy:#0B1730;--deep:#091326;--royal:#1D3765;--gd:#D2A456;--sky:#5B9CF5;--cool:#F4F6FA;--slate:#263750;--silver:#AAB8CC;--pale:#E8F1FF;--ok:#16A085;background:#fff;color:var(--navy)}
+.lp section{scroll-margin-top:76px;padding:88px 20px}
+.lp .wrap{max-width:1140px;margin:auto}
+.lp h1,.lp h2{font-weight:650;letter-spacing:-.025em;line-height:1.1}
+.lp h1{font-size:clamp(2.3rem,5.4vw,3.9rem)}.lp h2{font-size:clamp(1.8rem,3.4vw,2.6rem)}
+.lp .dark{background:radial-gradient(ellipse at 82% 20%,#1D3765AA 0%,transparent 34%),linear-gradient(140deg,#07172B 0%,#091326 55%,#1D3765 115%);color:#fff;position:relative;isolation:isolate;overflow:hidden}
+.lp .gold{color:var(--gd)}.lp .muted{color:#56657f}.lp .dark .muted{color:var(--silver)}
+.lp .btn{display:inline-block;padding:13px 22px;border-radius:10px;font-weight:650;font-size:14px;background:linear-gradient(135deg,#F4CE78 0%,#DDAA43 100%);color:#091326;border:1px solid #F6D98F;box-shadow:0 8px 22px #D2A45626;transition:transform .22s,box-shadow .22s,filter .22s}
+.lp .btn:hover{transform:translateY(-2px);box-shadow:0 12px 28px #D2A45644;filter:saturate(1.06)}
+.lp .btn.line{background:linear-gradient(135deg,#263D5D,#1D3765);color:#fff;border:1px solid #7892B566;box-shadow:0 8px 22px #030B1B30}
+.lp .two{display:grid;gap:48px;align-items:center}
+@media(min-width:960px){.lp .two{grid-template-columns:1fr 1.15fr}.lp .flip>:first-child{order:2}}
+.lp .two>*{min-width:0}
+.lp .win{background:#fff;color:var(--navy);border:1px solid #d9e0ec;border-radius:14px;box-shadow:0 28px 60px #0913262b;overflow:hidden}
+.lp .bar{background:var(--navy);color:#fff;padding:11px 16px;font-size:12px;display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid var(--gd)}
+.lp .row{display:flex;justify-content:space-between;gap:12px;background:var(--cool);border-radius:8px;padding:10px 12px;font-size:13px;animation:lpin .5s ease both}
+.lp .row.hot{background:var(--pale);box-shadow:inset 3px 0 var(--sky)}
+.lp .toast{background:var(--ok);color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;animation:lpin .5s ease both}
+.lp .in{animation:lpin .7s ease both}
+@keyframes lpin{from{opacity:0;transform:translateY(10px)}}
+.lp .link{height:2px;flex:1;min-width:20px;background:repeating-linear-gradient(90deg,var(--gd) 0 8px,transparent 8px 14px);animation:lpflow 1.2s linear infinite}
+@keyframes lpflow{to{background-position:14px 0}}
+@media(prefers-reduced-motion:reduce){.lp *{animation:none!important;transition:none!important}}
+
+/* Reference-led premium detailing: navy depth, restrained gold lines, and calmer product motion. */
+.lp #product.dark:before,.lp #product.dark:after{content:"";position:absolute;z-index:-1;pointer-events:none;border:1px solid rgba(210,164,86,.42);border-radius:50%;width:620px;height:620px;transform:rotate(-24deg);}
+.lp #product.dark:before{left:-440px;top:-430px;box-shadow:0 0 0 24px rgba(210,164,86,.025),0 0 0 48px rgba(210,164,86,.02);}
+.lp #product.dark:after{right:-470px;bottom:-520px;box-shadow:0 0 0 24px rgba(210,164,86,.025),0 0 0 48px rgba(210,164,86,.02);}
+.lp .workflow-demo{animation:lp-section-in .65s cubic-bezier(.2,.7,.2,1) both;}
+.lp .workflow-window{box-shadow:0 24px 70px rgba(7,23,43,.16),0 2px 8px rgba(7,23,43,.06);}
+.lp .workflow-row{animation:lp-row-in .42s cubic-bezier(.2,.7,.2,1) both;}
+.lp .workflow-step{transition:background .22s ease,transform .22s ease,color .22s ease;}
+.lp .workflow-step:hover{transform:translateX(3px);}
+.lp .workflow-step[aria-current="step"]{box-shadow:inset 3px 0 #D2A456;}
+.lp .toast{background:#E8F6EF;color:#116B4A;border:1px solid #B9E4CF;box-shadow:0 8px 22px rgba(17,107,74,.08);}
+@keyframes lp-section-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes lp-row-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.lp .workflow-demo,.lp .workflow-row{animation:none!important}.lp .workflow-step{transition:none!important}}
+
+/* Header: every item on one line, vertically centred. */
+.lp header{font-size:14px}
+.lp .lp-head{max-width:1180px;white-space:nowrap}
+.lp header .btn{padding:10px 18px;line-height:20px}
+/* Hero and closing buttons share one size. */
+.lp section .btn{min-width:160px;text-align:center}
+/* Ending: calm solid navy that flows into the footer, divided by a gold hairline. */
+.lp section#contact.dark{background:#091326;padding:72px 20px}
+.lp footer{border-top:1px solid #d2a45655}
