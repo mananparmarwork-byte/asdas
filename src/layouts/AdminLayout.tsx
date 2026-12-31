@@ -28,7 +28,6 @@ const NAV: NavItem[] = [
   { href: '/admin/quotes', label: 'Bookings & quotations', staffLabel: 'Bills & payments', icon: FileText, group: 'Operations' },
   { href: '/admin/desk', label: 'Branch desk', icon: Building2, group: 'Operations' },
   { href: '/admin/team-tasks', label: 'Team & tasks', icon: ClipboardList, group: 'Operations' },
-  { href: '/admin/employees', label: 'Employees', icon: ClipboardList, group: 'Operations' },
   { href: '/admin/calendar', label: 'Calendar', icon: CalendarDays, group: 'Operations' },
   { href: '/admin/pnl', label: 'Profit & loss', icon: PiggyBank, owner: true, group: 'Finance' },
   { href: '/admin/reports', label: 'Reports & analytics', icon: BarChart3, owner: true, group: 'Finance' },
@@ -43,7 +42,7 @@ const NAV: NavItem[] = [
 ];
 
 const TITLES: [string, string][] = [
-  ['/admin/team-tasks', 'Team & tasks'], ['/admin/employees', 'Employees'], ['/admin/desk', 'Branch desk'], ['/admin/new', 'New quotation'], ['/admin/edit', 'Edit quotation'], ['/admin/quotes', 'Quotations'], ['/admin/calendar', 'Calendar'], ['/admin/activity', 'Activity'],
+  ['/admin/team-tasks', 'Team & tasks'], ['/admin/desk', 'Branch desk'], ['/admin/new', 'New quotation'], ['/admin/edit', 'Edit quotation'], ['/admin/quotes', 'Quotations'], ['/admin/calendar', 'Calendar'], ['/admin/activity', 'Activity'],
   ['/admin/catalog', 'Catalog'], ['/admin/billing', 'Plan & subscription'], ['/admin/branches', 'Branches'], ['/admin/messages', 'Messages'], ['/admin/account', 'My account'], ['/admin/platform', 'Super admin'], ['/admin/reports', 'Reports'], ['/admin/pnl', 'Profit & Loss'], ['/admin/settings', 'Settings'], ['/admin', 'Dashboard'],
 ];
 

@@ -1,16 +1,18 @@
 import { NotifyButton } from '@/components/NotifyButton';
 import { ViewPhoto } from '@/components/TaskPhoto';
-import { DailyTasks, TodayBoard } from '@/components/TeamDay';
+import { RepeatingTasks, todayKey } from '@/components/RepeatingTasks';
+import { AttendanceToday, TodayBoard } from '@/components/TeamDay';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, CardHeader, Input, Select, Spinner, useUi, Modal } from '@/components/ui';
 import { useBusiness, useSession } from '@/lib/api';
-import { QuickTask, RulesEditor } from '@/components/TaskForms';
+import { QuickTask } from '@/components/TaskForms';
 import { callTeam, check, db, hasPhone, label, tel, wa, type Person, type Rule, type Task } from '@/lib/team';
 import { useBranchScope } from '@/lib/branch';
 import { fmtDate } from '@/lib/format';
 
-export function TeamTasks({ view = 'work' }: { view?: 'work' | 'people' }) {
+export function TeamTasks() {
+  const [view, setView] = useState<'work' | 'people'>('work');
   const { isAdmin } = useSession();
   const { activeBranches, info, isLoading } = useBranchScope();
   const { toast } = useUi();
@@ -23,6 +25,9 @@ export function TeamTasks({ view = 'work' }: { view?: 'work' | 'people' }) {
   const branches = activeBranches.filter((b) => isAdmin || b.id === info.myBranchId);
   return (
     <div className="space-y-8">
+      <div role="tablist" aria-label="Team and tasks" className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1">
+        {([['work', 'Tasks'], ['people', 'Employees & attendance']] as const).map(([k, text]) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${view === k ? 'bg-gold text-text-on-gold' : 'text-text-secondary hover:bg-surface-hover'}`}>{text}</button>)}
+      </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <NotifyButton />
         <Button variant="outline" onClick={() => void callTeam({ action: 'test' }).then(() => toast('Test sent. It should appear in a few seconds.'), (e: Error) => toast(e.message, 'error'))}>Send test notification</Button>
@@ -128,7 +133,9 @@ function BranchTeam({ view, branchId, name, others, allPeople, allTasks }: { vie
       <CardHeader title={name} subtitle={`${people.length} in team · ${tasks.filter((t) => !t.done_at).length} open tasks`} />
       <div className="space-y-6 p-5">
         {view === 'work' && <><TodayBoard people={people.filter((p) => !p.can_manage)} tasks={tasks} /></>}
+        {view === 'people' && <AttendanceToday people={people.filter((p) => !p.can_manage)} />}
         {view === 'people' && <div>
+          <p className="mb-2 text-sm font-semibold text-text">Employees</p>
           <ul className="divide-y divide-border">{tree(null)}</ul>
           <Button className="mt-3" variant="outline" onClick={() => setAdding(true)}>+ Add employee</Button>
           {adding && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"><div role="dialog" aria-label="Add employee" className="grid max-h-full w-full max-w-lg gap-3 overflow-y-auto rounded-2xl bg-surface p-6 shadow-2xl sm:grid-cols-2">
@@ -141,12 +148,12 @@ function BranchTeam({ view, branchId, name, others, allPeople, allTasks }: { vie
           </div></div>}
         </div>}
 
-        {view === 'work' && <><div>
-          <div className="mb-2 flex items-center gap-3"><p className="flex-1 text-sm font-semibold text-text">Checklist</p><Button variant="gold" onClick={() => setTyping(true)}>+ New task</Button></div>
-          <ul className="space-y-2">{[...tasks].sort((a, b) => Number(Boolean(a.done_at)) - Number(Boolean(b.done_at))).map((t) => (
+        {view === 'work' && <div className="grid items-start gap-6 lg:grid-cols-2"><div className="min-w-0">
+          <p className="mb-2 text-sm font-semibold text-text">Checklist</p>
+          <ul className="space-y-2">{tasks.filter((t) => !t.rule_id && !t.auto_key?.endsWith(todayKey())).sort((a, b) => Number(Boolean(a.done_at)) - Number(Boolean(b.done_at))).map((t) => (
             <li key={t.id} className={`flex flex-wrap items-center gap-3 rounded-xl border border-l-4 border-border px-4 py-3 text-sm ${t.done_at ? 'border-l-success bg-surface-hover' : 'border-l-gold'}`}>
               <input type="checkbox" className="size-4" aria-label={`Done: ${t.title}`} checked={Boolean(t.done_at)} onChange={(e) => update('branch_tasks', t.id, { done_at: e.target.checked ? new Date().toISOString() : null })} />
-              <span className="min-w-0 flex-1"><span className={t.done_at ? 'line-through' : ''}>{t.title}</span><span className="block text-xs text-text-secondary">{[t.event_note, t.done_at && `Completed at ${new Date(t.done_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`].filter(Boolean).join(' · ')}</span></span>
+              <span className="min-w-40 flex-1"><span className={t.done_at ? 'line-through' : ''}>{t.title}</span><span className="block text-xs text-text-secondary">{[t.event_note, t.done_at && `Completed at ${new Date(t.done_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`].filter(Boolean).join(' · ')}</span></span>
               {photos.data?.includes(t.id) && <ViewPhoto taskId={t.id} name={people.find((p) => p.id === t.person_id)?.name || ''} />}
               {t.needs_photo && !t.done_at && !photos.data?.includes(t.id) && <span className="text-xs text-text-secondary">Photo needed</span>}
               <Select className="h-9 w-44" aria-label="Assigned to" value={t.person_id ?? ''} onChange={(e) => update('branch_tasks', t.id, { person_id: e.target.value || null })}><option value="">Unassigned</option>{options}</Select>
@@ -159,9 +166,8 @@ function BranchTeam({ view, branchId, name, others, allPeople, allTasks }: { vie
             <Input className="h-10 flex-1" aria-label="Task" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /><Button variant="gold" type="submit">Save</Button></form></Modal>}
         </div>
 
-        <DailyTasks branchId={branchId} people={people.filter((p) => !p.can_manage)} />
-
-        {<RulesEditor branchId={branchId} people={people} />}</>}
+        <RepeatingTasks branchId={branchId} people={people.filter((p) => !p.can_manage)} tasks={tasks} photoIds={photos.data ?? []} onNewTask={() => setTyping(true)} onToggle={(id, done) => update('branch_tasks', id, { done_at: done ? new Date().toISOString() : null })} />
+        </div>}
 
         {view === 'people' && others.length > 0 && people.length > 0 && (
           <div className="flex flex-wrap items-center gap-3 border-t border-border/60 pt-4 text-sm">

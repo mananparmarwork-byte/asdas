@@ -1,7 +1,7 @@
 import { getSupabaseClient } from './backend';
 
 export type Person = { email?: string | null; id: string; tenant_id: string; branch_id: string; role: string; name: string; phone: string; manager_id: string | null; can_manage?: boolean; user_id?: string | null };
-export type Task = { needs_photo?: boolean; id: string; branch_id: string; person_id: string | null; title: string; event_note: string; done_at: string | null; due_at?: string | null };
+export type Task = { auto_key?: string | null; rule_id?: string | null; needs_photo?: boolean; id: string; branch_id: string; person_id: string | null; title: string; event_note: string; done_at: string | null; due_at?: string | null };
 export type Rule = { id: string; branch_id: string; person_id: string; title: string; anchor: string; minutes: number; daily_time: string; notice: number };
 
 export const db = () => { const c = getSupabaseClient(); if (!c) throw new Error('Team tasks need the Supabase version.'); return c; };

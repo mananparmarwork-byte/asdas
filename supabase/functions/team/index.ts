@@ -15,15 +15,15 @@ Deno.serve(async (req) => {
   webpush.setVapidDetails(env('VAPID_SUBJECT'), env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'));
 
   let lastError = '';
-  const push = async (users: string[], title: string, body: string, url = './#/my-tasks') => {
+  const push = async (users: string[], title: string, body: string, url = './#/my-tasks', call = '') => {
     if (!users.length) return 0;
     const { data } = await admin.from('push_subs').select('*').in('user_id', users);
     let sent = 0;
     lastError = '';
-    for (const s of data ?? []) {
-      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title, body, url }), { TTL: 86400, urgency: 'high' }); sent++; }
+    await Promise.all((data ?? []).map(async (s) => {
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title, body, url, call }), { TTL: call ? 30 : 86400, urgency: 'high' }); sent++; }
       catch (e) { lastError = `${(e as { statusCode?: number }).statusCode ?? ''} ${(e as Error).message}`; console.error('push failed', lastError); if ([404, 410].includes((e as { statusCode?: number }).statusCode ?? 0)) await admin.from('push_subs').delete().eq('endpoint', s.endpoint); }
-    }
+    }));
     return sent;
   };
   const sendTask = async (id: string) => {
@@ -67,7 +67,13 @@ Deno.serve(async (req) => {
     if (me && !me.can_manage) return json({ error: 'Only the owner or a manager can ring.' }, 403);
     const { data: p } = await caller.from('branch_people').select('user_id').eq('id', String(body.personId)).maybeSingle();
     if (!p?.user_id) return json({ error: 'This person has no login.' }, 404);
-    const sent = await push([p.user_id], '📞 Your manager is calling', 'Please come now.');
+    const call = crypto.randomUUID();
+    const ring = () => push([p.user_id], '📞 Your manager is calling', 'Please come now.', './#/my-tasks', call);
+    const sent = await ring();
+    // ring again every 4 seconds (about 30 seconds in all) so a locked phone keeps buzzing
+    if (sent) (globalThis as unknown as { EdgeRuntime: { waitUntil: (job: Promise<unknown>) => void } }).EdgeRuntime.waitUntil((async () => {
+      for (let i = 0; i < 7; i++) { await new Promise((r) => setTimeout(r, 4000)); await ring(); }
+    })());
     return sent ? json({ sent }) : json({ error: 'They have not turned on notifications.' }, 400);
   }
 

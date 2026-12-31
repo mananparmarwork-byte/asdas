@@ -6,7 +6,8 @@ import { words, type Lang } from '@/lib/words';
 import { TakePhoto } from '@/components/TaskPhoto';
 import { CameraShot } from '@/components/CameraShot';
 import { Ringer } from '@/components/Ringer';
-import { QuickTask, RulesEditor } from '@/components/TaskForms';
+import { QuickTask } from '@/components/TaskForms';
+import { RepeatingTasks } from '@/components/RepeatingTasks';
 import { Button, Card, CardHeader, useUi } from '@/components/ui';
 import { callTeam, check, db, disablePush, hasPhone, label, tel, wa, type Person, type Task } from '@/lib/team';
 
@@ -77,8 +78,11 @@ export function MyTasks() {
     {q.error && <p className="text-sm text-error">{q.error.message}</p>}
     {q.data && !me && <p className="text-sm text-text-secondary">This login is not linked to a team member.</p>}
     {boss && hasPhone(boss.phone) && <a className="inline-block text-sm font-semibold text-gold" href={tel(boss.phone)}>Call {label(boss)}</a>}
-    {me && (() => { const s = shift.data?.find((x) => x.person_id === me.id); return (
-      <Button variant="gold" className="h-14 w-full text-base" disabled={Boolean(s?.out_at)} onClick={() => setCamera(!s ? w.in : w.leave)}>📷 {!s ? w.in : s.out_at ? w.bye : w.leave}</Button>
+    {me && (() => { const s = shift.data?.find((x) => x.person_id === me.id); const at = (d?: string | null) => d ? new Date(d).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'; return (
+      <section aria-label="Attendance" className="space-y-3 rounded-2xl border-2 border-info/40 bg-surface-hover p-4">
+        <p className="flex justify-between text-sm font-semibold text-text"><span>🕒 {w.in}: {at(s?.in_at)}</span><span>{w.leave}: {at(s?.out_at)}</span></p>
+        <Button variant={s ? 'outline' : 'gold'} className="h-16 w-full text-lg" disabled={Boolean(s?.out_at)} onClick={() => setCamera(!s ? w.in : w.leave)}>📷 {!s ? w.in : s.out_at ? w.bye : w.leave}</Button>
+      </section>
     ); })()}
     <Card><CardHeader title={w.tasks} />
       <ul className="divide-y divide-border/60">
@@ -113,7 +117,7 @@ export function MyTasks() {
           <li key={p.id} className="flex items-center gap-3 py-1 text-sm"><span className="flex-1">{label(p)} · {tasks.filter((t) => t.person_id === p.id && !t.done_at).length} open</span>{hasPhone(p.phone) && <a className="font-semibold text-gold" href={tel(p.phone)}>Call</a>}</li>
         ))}</ul>
         <QuickTask branchId={me.branch_id} people={team} onDone={refresh} />
-        <RulesEditor branchId={me.branch_id} people={team} />
+        <RepeatingTasks rulesOnly branchId={me.branch_id} people={team} tasks={tasks.filter((t) => !t.done_at || Date.parse(t.done_at) >= new Date().setHours(0, 0, 0, 0))} photoIds={[]} />
       </div></Card>
     )}
   </>);
