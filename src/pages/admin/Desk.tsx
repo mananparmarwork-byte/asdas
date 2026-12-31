@@ -24,7 +24,7 @@ export function Desk() {
   );
   return (
     <div className="space-y-6">
-      <Card><CardHeader title="Enquiry link" /><div className="p-5"><EnquiryLinks /></div></Card>
+      <details className="rounded-xl border border-border bg-surface p-4"><summary className="cursor-pointer text-sm font-semibold text-gold">Show enquiry links</summary><div className="mt-4"><EnquiryLinks /></div></details>
       <Card><CardHeader title={`New enquiries (${fresh.length})`} subtitle="Call and complete the quotation" />
         <ul className="divide-y divide-border/60">{fresh.length ? fresh.map((q) => row(q, `${q.customer.eventType} · received ${fmtDate(q.createdAt.slice(0, 10))}`)) : <li className="px-5 py-4 text-sm text-text-secondary">No new enquiries.</li>}</ul></Card>
       {(isAdmin || permissions.staffDues) && (

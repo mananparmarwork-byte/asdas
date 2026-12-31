@@ -1,9 +1,12 @@
+import { NotifyButton } from '@/components/NotifyButton';
+import { ViewPhoto } from '@/components/TaskPhoto';
+import { DailyTasks, TodayBoard } from '@/components/TeamDay';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, CardHeader, Input, Select, Spinner, useUi } from '@/components/ui';
 import { useBusiness, useSession } from '@/lib/api';
 import { QuickTask, RulesEditor } from '@/components/TaskForms';
-import { callTeam, check, db, enablePush, hasPhone, label, tel, wa, type Person, type Rule, type Task } from '@/lib/team';
+import { callTeam, check, db, hasPhone, label, tel, wa, type Person, type Rule, type Task } from '@/lib/team';
 import { useBranchScope } from '@/lib/branch';
 import { fmtDate } from '@/lib/format';
 
@@ -11,7 +14,7 @@ export function TeamTasks() {
   const { isAdmin } = useSession();
   const { activeBranches, info, isLoading } = useBranchScope();
   const { toast } = useUi();
-  const data = useQuery({ queryKey: ['team-tasks'], retry: false, queryFn: async () => ({
+  const data = useQuery({ queryKey: ['team-tasks'], refetchInterval: 5000, retry: false, queryFn: async () => ({
     people: check(await db().from('branch_people').select('*').order('created_at')) as Person[],
     tasks: check(await db().from('branch_tasks').select('*').order('created_at')) as Task[],
   }) });
@@ -21,7 +24,7 @@ export function TeamTasks() {
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <Button variant="outline" onClick={() => void enablePush().then(() => toast('Notifications are on.'), (e: Error) => toast(e.message, 'error'))}>Turn on my notifications</Button>
+        <NotifyButton />
         <Button variant="outline" onClick={() => void callTeam({ action: 'test' }).then(() => toast('Test sent. It should appear in a few seconds.'), (e: Error) => toast(e.message, 'error'))}>Send test notification</Button>
         <span className="text-text-secondary">Staff sign in here: <a className="break-all underline" href="#/login">{`${window.location.origin}${window.location.pathname}#/login`}</a></span>
       </div>
@@ -37,17 +40,28 @@ function BranchTeam({ branchId, name, others, allPeople, allTasks }: { branchId:
   const qc = useQueryClient();
   const run = useMutation({ mutationFn: (job: () => Promise<unknown>) => job(), onSuccess: () => qc.invalidateQueries({ queryKey: ['team-tasks'] }), onError: (e) => toast(e.message, 'error') });
   const people = allPeople.filter((p) => p.branch_id === branchId);
-  const tasks = allTasks.filter((t) => t.branch_id === branchId);
-  const [person, setPerson] = useState({ role: '', name: '', phone: '', manager: '' });
+  const all = allTasks.filter((t) => t.branch_id === branchId);
+  const [person, setPerson] = useState({ role: '', name: '', phone: '', email: '', password: '' });
+  const [adding, setAdding] = useState(false);
+  const today = new Date().setHours(0, 0, 0, 0);
   const [login, setLogin] = useState({ id: '', email: '', password: '' });
+  const tasks = all.filter((t) => !t.done_at || Date.parse(t.done_at) >= new Date().setHours(0, 0, 0, 0));
   const [copy, setCopy] = useState({ to: '', names: false, tasks: true });
   const update = (table: 'branch_people' | 'branch_tasks', id: string, change: object) => run.mutate(async () => check(await db().from(table).update(change).eq('id', id)));
   const remove = async (table: 'branch_people' | 'branch_tasks', id: string, what: string) => {
     if (await confirm({ title: `Remove ${what}?`, text: 'This cannot be undone.' })) run.mutate(async () => check(await db().from(table).delete().eq('id', id)));
   };
   const addPerson = () => run.mutate(async () => {
-    check(await db().from('branch_people').insert({ branch_id: branchId, role: person.role.trim(), name: person.name.trim(), phone: person.phone.trim(), manager_id: person.manager || null }));
-    setPerson({ role: '', name: '', phone: '', manager: person.manager });
+    const row = check(await db().from('branch_people').insert({ branch_id: branchId, role: person.role.trim(), name: person.name.trim(), phone: person.phone.trim() }).select('id').single()) as { id: string };
+    try {
+      await callTeam({ action: 'login', personId: row.id, email: person.email.trim(), password: person.password });
+    } catch (e) {
+      await db().from('branch_people').delete().eq('id', row.id); // no half-added employee
+      throw e;
+    }
+    toast(`${person.name} added. They sign in with ${person.email}.`);
+    setPerson({ role: '', name: '', phone: '', email: '', password: '' });
+    setAdding(false);
   });
   const saveLogin = () => run.mutate(async () => {
     await callTeam({ action: 'login', personId: login.id, email: login.email, password: login.password });
@@ -81,10 +95,14 @@ function BranchTeam({ branchId, name, others, allPeople, allTasks }: { branchId:
 
   const field = (p: Person, key: 'role' | 'name' | 'phone', hint: string) => <Input key={`${p.id}-${p[key]}`} className="h-9 min-w-0 flex-1" defaultValue={p[key]} placeholder={hint} aria-label={hint} onBlur={(e) => { const v = e.target.value.trim(); if (v !== p[key] && (v || key !== 'role')) update('branch_people', p.id, { [key]: v }); }} />
 
-  const tree = (manager: string | null): ReactNode => people.filter((p) => p.manager_id === manager).map((p) => (
+  const tree = (manager: string | null): ReactNode => people.filter((p) => p.manager_id === manager && !p.can_manage).map((p) => (
     <li key={p.id} className="mt-2">
       <div className="flex flex-wrap items-center gap-2">
-        {field(p, 'role', 'Role')}{field(p, 'name', 'Name')}{field(p, 'phone', 'WhatsApp number')}
+        <span className="min-w-48 flex-1">
+          <strong className="block text-text">{p.name || 'No name'} <span className="text-xs font-semibold text-gold">{p.role}</span></strong>
+          <span className="block break-all text-xs text-text-secondary">{p.email ?? (p.user_id ? 'Login created' : 'No login yet')}{p.phone ? ` · ${p.phone}` : ''}</span>
+        </span>
+        {p.user_id && <Button size="sm" variant="gold" onClick={() => void callTeam({ action: 'ring', personId: p.id }).then(() => toast(`Ringing ${p.name}`), (e: Error) => toast(e.message, 'error'))}>Ring</Button>}
         {hasPhone(p.phone) && <a className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold" href={tel(p.phone)}>Call</a>}
         {<button type="button" className="text-xs font-semibold text-gold" onClick={() => setLogin({ id: p.id, email: '', password: '' })}>{p.user_id ? 'Reset password' : 'Create login'}</button>}
         {hasPhone(p.phone) && tasks.some((t) => t.person_id === p.id && !t.done_at) && <a className="text-sm font-semibold text-gold" href={send(p)} target="_blank" rel="noreferrer">Send tasks</a>}
@@ -106,15 +124,15 @@ function BranchTeam({ branchId, name, others, allPeople, allTasks }: { branchId:
     <Card>
       <CardHeader title={name} subtitle={`${people.length} in team · ${tasks.filter((t) => !t.done_at).length} open tasks`} />
       <div className="space-y-6 p-5">
+        <TodayBoard people={people.filter((p) => !p.can_manage)} tasks={tasks} />
         <div>
           <ul>{tree(null)}</ul>
-          {<div className="mt-3 flex flex-wrap gap-2">
-            <Input className="h-10 w-36" placeholder="Designation" list="designations" value={person.role} onChange={(e) => setPerson({ ...person, role: e.target.value })} />
-            <datalist id="designations">{['Cook', 'Cleaner', 'Waiter', 'Decorator', 'Electrician', 'Security'].map((r) => <option key={r} value={r} />)}</datalist>
-            <Input className="h-10 w-36" placeholder="Name" value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} />
-            <Input className="h-10 w-40" placeholder="WhatsApp number" inputMode="tel" value={person.phone} onChange={(e) => setPerson({ ...person, phone: e.target.value })} />
-            <Select className="h-10 w-48" aria-label="Reports to" value={person.manager} onChange={(e) => setPerson({ ...person, manager: e.target.value })}><option value="">Reports to branch manager</option>{options}</Select>
-            <Button variant="gold" disabled={!person.role.trim() || run.isPending} onClick={addPerson}>Add person</Button>
+          <Button className="mt-3" variant="outline" onClick={() => setAdding(!adding)}>{adding ? 'Cancel' : '+ Add employee'}</Button>
+          {adding && <div className="mt-3 grid gap-3 rounded-xl border border-border bg-surface-hover p-4 sm:grid-cols-2">
+            {([['name', 'Full name', 'text'], ['role', 'Designation / work', 'text'], ['email', 'Login email', 'email'], ['password', 'Password (10+, letter and number)', 'text'], ['phone', 'Phone (optional)', 'tel']] as const).map(([k, text, type]) => (
+              <label key={k} className="text-xs font-semibold text-text-secondary">{text}<Input type={type} className="mt-1 h-10 w-full" value={person[k]} onChange={(e) => setPerson({ ...person, [k]: e.target.value })} /></label>
+            ))}
+            <Button className="self-end" variant="gold" disabled={!person.name.trim() || !person.role.trim() || !person.email.trim() || person.password.length < 10 || run.isPending} onClick={addPerson}>Save employee</Button>
           </div>}
         </div>
 
@@ -124,12 +142,16 @@ function BranchTeam({ branchId, name, others, allPeople, allTasks }: { branchId:
             <li key={t.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
               <input type="checkbox" className="size-4" aria-label={`Done: ${t.title}`} checked={Boolean(t.done_at)} onChange={(e) => update('branch_tasks', t.id, { done_at: e.target.checked ? new Date().toISOString() : null })} />
               <span className="min-w-0 flex-1"><span className={t.done_at ? 'line-through' : ''}>{t.title}</span><span className="block text-xs text-text-secondary">{[t.event_note, t.done_at && `Done ${fmtDate(t.done_at.slice(0, 10))}`].filter(Boolean).join(' · ')}</span></span>
+              <ViewPhoto taskId={t.id} />
+              {t.needs_photo && <span className="text-xs text-gold">📷 required</span>}
               <Select className="h-9 w-44" aria-label="Assigned to" value={t.person_id ?? ''} onChange={(e) => update('branch_tasks', t.id, { person_id: e.target.value || null })}><option value="">Unassigned</option>{options}</Select>
               {<button type="button" className="text-xs text-error" onClick={() => void remove('branch_tasks', t.id, t.title)}>Remove</button>}
             </li>
           ))}</ul>
           {<div className="mt-2"><QuickTask branchId={branchId} people={people} onDone={() => void qc.invalidateQueries({ queryKey: ['team-tasks'] })} /></div>}
         </div>
+
+        <DailyTasks branchId={branchId} people={people.filter((p) => !p.can_manage)} />
 
         {<RulesEditor branchId={branchId} people={people} />}
 

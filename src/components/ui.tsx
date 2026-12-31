@@ -120,6 +120,7 @@ export function Skeleton({ className }: { className?: string }) {
 export function Spinner({ label = 'Loading' }: { label?: string }) {
   return (
     <div role="status" aria-label={label} className="space-y-3 px-1 py-8">
+      <span className="spin text-2xl text-gold" aria-hidden />
       <Skeleton className="h-4 w-1/3" />
       <Skeleton className="h-12 w-full" />
       <Skeleton className="h-12 w-full" />

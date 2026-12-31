@@ -61,6 +61,16 @@ Deno.serve(async (req) => {
     return sent ? json({ sent }) : json({ error: lastError ? `The push service refused it: ${lastError}` : 'This account has no saved device. Turn on notifications first.' }, 400);
   }
 
+  if (body.action === 'ring') {
+    // row security decides whom the caller can see; ordinary employees cannot ring
+    const { data: me } = await admin.from('branch_people').select('can_manage').eq('user_id', u.user.id).maybeSingle();
+    if (me && !me.can_manage) return json({ error: 'Only the owner or a manager can ring.' }, 403);
+    const { data: p } = await caller.from('branch_people').select('user_id').eq('id', String(body.personId)).maybeSingle();
+    if (!p?.user_id) return json({ error: 'This person has no login.' }, 404);
+    const sent = await push([p.user_id], '📞 Your manager is calling', 'Please come now.');
+    return sent ? json({ sent }) : json({ error: 'They have not turned on notifications.' }, 400);
+  }
+
   if (body.action === 'login') {
     const { data: ctx } = await caller.rpc('my_context');
     // database rules limit a branch manager (staff) to people of their own branch

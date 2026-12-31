@@ -16,13 +16,13 @@ function PersonOptions({ people }: { people: Person[] }) {
 /** A task typed now: immediate, or any time today. The person is notified at once. */
 export function QuickTask({ branchId, people, onDone }: { branchId: string; people: Person[]; onDone: () => void }) {
   const { toast } = useUi();
-  const [f, setF] = useState({ title: '', who: '', timing: 'now' });
+  const [f, setF] = useState({ title: '', who: '', timing: 'now', photo: false });
   const [busy, setBusy] = useState(false);
   const add = async () => {
     setBusy(true);
     try {
       const due = new Date(); due.setHours(23, 59, 0, 0);
-      const t = check(await db().from('branch_tasks').insert({ branch_id: branchId, person_id: f.who, title: f.title.trim(), timing: f.timing, due_at: f.timing === 'day' ? due.toISOString() : null }).select('id').single()) as { id: string };
+      const t = check(await db().from('branch_tasks').insert({ branch_id: branchId, person_id: f.who, title: f.title.trim(), needs_photo: f.photo, timing: f.timing, due_at: f.timing === 'day' ? due.toISOString() : null }).select('id').single()) as { id: string };
       setF({ ...f, title: '' }); onDone();
       const r = await callTeam({ action: 'notify', taskId: t.id });
       toast(r.sent ? 'Task sent.' : people.find((p) => p.id === f.who)?.user_id ? 'Task saved. That person has not turned on notifications yet.' : 'Task saved. Create a login for this person so they can be notified.');
@@ -33,6 +33,7 @@ export function QuickTask({ branchId, people, onDone }: { branchId: string; peop
       <Input className="h-10 min-w-44 flex-1" placeholder="Type the task" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
       <Select className="h-10 w-44" aria-label="Assign to" value={f.who} onChange={(e) => setF({ ...f, who: e.target.value })}><option value="">Assign to…</option><PersonOptions people={people} /></Select>
       <Select className="h-10 w-36" aria-label="When" value={f.timing} onChange={(e) => setF({ ...f, timing: e.target.value })}><option value="now">Immediately</option><option value="day">Any time today</option></Select>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={f.photo} onChange={(e) => setF({ ...f, photo: e.target.checked })} />Photo required</label>
       <Button variant="gold" disabled={busy || !f.title.trim() || !f.who} onClick={() => void add()}>Send task</Button>
     </div>
   );

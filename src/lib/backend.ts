@@ -600,7 +600,7 @@ function makeSupabaseBackend(client: SupabaseClient): Backend {
       if (error) throw error;
     },
     onAuthChange(cb) {
-      const { data } = client.auth.onAuthStateChange(() => cb());
+      const { data } = client.auth.onAuthStateChange(() => { setTimeout(cb, 0); });
       return () => data.subscription.unsubscribe();
     },
   };
