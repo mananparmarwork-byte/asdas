@@ -12,7 +12,7 @@ import { LiveStatusPill } from '@/components/LiveStatus';
 import { Button, useUi } from '@/components/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { disablePush } from '@/lib/team';
-import { keys, signOut, usePlans, useSession, useSubscription } from '@/lib/api';
+import { keys, signOut, usePlans, useSession, usePermissions, useSubscription } from '@/lib/api';
 import { planName } from '@/lib/plans';
 import { statusLine } from '@/pages/admin/BillingPage';
 import { cn, initials } from '@/lib/format';
@@ -117,6 +117,7 @@ export function AdminLayout({ children, ownerOnly = false, platformOnly = false 
   const { session, loading, isAdmin } = useSession();
   const qc = useQueryClient();
   const { sub } = useSubscription(Boolean(session));
+  const { permissions } = usePermissions();
   const [location, navigate] = useLocation();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [drawer, setDrawer] = useState(false);
@@ -161,14 +162,15 @@ export function AdminLayout({ children, ownerOnly = false, platformOnly = false 
   if (locked && isAdmin && location !== '/admin/billing' && location !== '/admin/account' && location !== '/admin/messages' && !canUsePlatform) return <Redirect to="/admin/billing" />;
   if (platformOnly && !session.platform) return <PlatformDenied email={session.email} onSignOut={async () => { await signOut(); qc.clear(); navigate('/login'); }} />;
   if (ownerOnly && !isAdmin) return <Redirect to={isAdmin ? '/admin' : '/admin/new'} />;
-  const items = NAV.filter((i) => (i.platform ? Boolean(session.platform) : isAdmin ? !i.staffOnly : !i.owner)).filter((i) => !locked || i.href === '/admin/messages' || i.href === '/admin/billing' || i.href === '/admin/account' || i.platform);
+  const items = NAV.filter((i) => (i.platform ? Boolean(session.platform) : isAdmin ? !i.staffOnly : !i.owner || (i.href === '/admin/reports' && permissions.staffReports))).filter((i) => !locked || i.href === '/admin/messages' || i.href === '/admin/billing' || i.href === '/admin/account' || i.platform);
 
   const title = TITLES.find(([p]) => location.startsWith(p))?.[1] ?? 'Eventora OS';
   const isActive = (item: NavItem) => (item.exact ? location === item.href : location.startsWith(item.href));
   const labelOf = (item: NavItem) => (!isAdmin && item.staffLabel) || item.label;
   const searchPages = items.map((i) => ({ href: i.href, label: labelOf(i) }));
+  const inSettings = ['/admin/catalog', '/admin/branches', '/admin/settings', '/admin/activity', '/admin/billing', '/admin/account'];
   const groupOrder: NavGroup[] = ['Overview', 'Bookings', 'Team', 'Money', 'Setup', 'Account', 'Management'];
-  const groups = groupOrder.map((name) => ({ name, items: items.filter((i) => i.group === name) })).filter((g) => g.items.length > 0);
+  const groups = groupOrder.map((name) => ({ name, items: items.filter((i) => i.group === name && !(isAdmin && !locked && inSettings.includes(i.href))) })).filter((g) => g.items.length > 0);
   const pendingPlatform = (inbox?.requests ?? 0) + (inbox?.leads ?? 0);
 
   const sidebar = (compact: boolean) => (
@@ -200,6 +202,7 @@ export function AdminLayout({ children, ownerOnly = false, platformOnly = false 
 
       </nav>
       <div className="border-t border-border/70 p-3">
+        {isAdmin && <Link href="/admin/settings" className="mb-1 flex items-center justify-center gap-2 rounded-xl border border-white/15 p-2 text-sm font-semibold text-gold hover:bg-white/10" title="Settings"><Settings size={16} />{!compact && 'Settings'}</Link>}
         <div className={cn('flex items-center gap-3 rounded-xl p-2', compact && 'justify-center')}>
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gold/20 text-xs font-bold text-gold">{initials(displayName(session))}</span>
           {!compact && (

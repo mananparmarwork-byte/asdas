@@ -25,7 +25,7 @@ export function useSavePresets() {
 
 /* ---------------------------------------------- owner: inbox + requests --- */
 export function useNotifications(enabled = true) {
-  const q = useQuery<NotificationFeed>({ queryKey: ['notifications'], queryFn: () => be().myNotifications(), enabled, refetchInterval: 90_000, refetchOnWindowFocus: true, retry: false });
+  const q = useQuery<NotificationFeed>({ queryKey: ['notifications'], queryFn: () => be().myNotifications(), enabled, refetchInterval: 2000, refetchOnWindowFocus: true, retry: false });
   return { ...q, feed: q.data ?? { unread: 0, items: [] } };
 }
 export function useMarkRead() {
@@ -66,7 +66,7 @@ function refreshPlatformExt(qc: ReturnType<typeof useQueryClient>) {
     ['platform-invoices'], ['invoice-settings'], ['platform-subs'], ['platform-dashboard'], ['tenants'], ['platform-payments']]) void qc.invalidateQueries({ queryKey: k });
 }
 export function usePlatformConfig(enabled = true) { return useQuery<PlatformConfig>({ queryKey: ['platform-config'], queryFn: () => be().platformGetConfig(), enabled, retry: false }); }
-export function useInboxCounts(enabled = true) { return useQuery<InboxCounts>({ queryKey: ['inbox-counts'], queryFn: () => be().platformInboxCounts(), enabled, retry: false, refetchInterval: 60_000 }); }
+export function useInboxCounts(enabled = true) { return useQuery<InboxCounts>({ queryKey: ['inbox-counts'], queryFn: () => be().platformInboxCounts(), enabled, retry: false, refetchInterval: 2000 }); }
 export function usePlatformRequests(status?: string) { return useQuery<PlatformRequest[]>({ queryKey: ['platform-requests', status ?? ''], queryFn: () => be().platformListRequests(status), retry: false }); }
 export function usePlatformLeads() { return useQuery<Lead[]>({ queryKey: ['platform-leads'], queryFn: () => be().platformListLeads(), retry: false }); }
 export function usePlatformDemos() { return useQuery<DemoRequest[]>({ queryKey: ['platform-demos'], queryFn: () => be().platformListDemos(), retry: false }); }

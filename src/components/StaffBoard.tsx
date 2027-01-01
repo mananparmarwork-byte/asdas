@@ -10,7 +10,7 @@ export function StaffBoard({ people, tasks, photoIds }: { people: Person[]; task
   const { toast } = useUi();
   const remind = useRemind();
   const [openId, setOpenId] = useState('');
-  const shift = useQuery({ queryKey: ['team-shift'], refetchInterval: 5000, retry: false, queryFn: async () =>
+  const shift = useQuery({ queryKey: ['team-shift'], refetchInterval: 2000, retry: false, queryFn: async () =>
     check(await db().from('attendance').select('person_id, in_at, out_at').eq('day', new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))) as { person_id: string; in_at: string; out_at: string | null }[] });
   if (!people.length) return null;
   const times = (id: string) => { const s = shift.data?.find((x) => x.person_id === id); return `In ${s ? timeOf(s.in_at) : '—'} · Out ${s?.out_at ? timeOf(s.out_at) : '—'}`; };

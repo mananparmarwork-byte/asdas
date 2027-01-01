@@ -12,7 +12,7 @@ self.addEventListener('push', (e) => {
   else options.vibrate = ring ? [1000, 200, 1000, 200, 1000] : [300, 100, 300];
   e.waitUntil(Promise.all([
     self.registration.showNotification(d.title || 'Eventora OS', options),
-    ring && !quiet ? self.clients.matchAll({ type: 'window' }).then((all) => all.forEach((c) => c.postMessage({ ring: d.title, call: d.call }))) : null,
+    ring && !quiet ? self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((all) => all.forEach((c) => c.postMessage({ ring: d.title, call: d.call }))) : null,
   ]));
 });
 self.addEventListener('notificationclick', (e) => {

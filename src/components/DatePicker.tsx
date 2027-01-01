@@ -15,10 +15,12 @@ type Props = {
   allowPast?: string[]; // dates that may stay selected even if past (editing an old bill)
   onChange: (value: string) => void;
   onSlotsChange: (slots: EventSlots) => void;
+  events?: { date: string; name: string; type: string; booked: boolean }[];
 };
 
-export function DatePicker({ value, slots, booked, error, allowPast = [], onChange, onSlotsChange }: Props) {
+export function DatePicker({ value, slots, booked, error, allowPast = [], onChange, onSlotsChange, events = [] }: Props) {
   const [open, setOpen] = useState(false);
+  const [look, setLook] = useState('');
   const dates = parseEventDates(value);
   const today = todayISO();
 
@@ -44,15 +46,27 @@ export function DatePicker({ value, slots, booked, error, allowPast = [], onChan
             const full = isFullDayBooked(taken);
             const past = iso < today && !allowPast.includes(iso);
             const on = dates.includes(iso);
+            const here = events.filter((e) => e.date === iso);
+            const tag = full ? 'Full' : taken.length || here.some((e) => e.booked) ? 'Booked' : here.length ? 'Enquiry' : '';
             return (
-              <button type="button" disabled={(full && !on) || past} onClick={() => toggle(iso)} title={full ? 'Fully booked' : taken.length ? `Booked: ${rangesText(taken, true)}` : undefined}
-                className={cn('relative grid h-10 w-full place-items-center rounded-lg text-sm transition-colors',
-                  on ? 'bg-gold font-semibold text-text-on-gold' : full ? 'bg-error-bg text-error line-through' : past ? 'text-text-disabled/40' : 'text-text hover:bg-surface-hover')}>
-                {Number(iso.slice(8))}
-                {taken.length > 0 && !full && !on && <span className="absolute bottom-1 size-1 rounded-full bg-warning" />}
-              </button>
+              <div onMouseEnter={() => setLook(iso)} onFocus={() => setLook(iso)}>
+                <button type="button" disabled={(full && !on) || past} onClick={() => { setLook(iso); toggle(iso); }} aria-pressed={on}
+                  className={cn('flex h-12 w-full flex-col items-center justify-center rounded-lg border-2 text-sm transition-all',
+                    on ? 'border-brand bg-gold font-bold text-text-on-gold shadow-md' : past ? 'border-transparent text-text-disabled/40' : cn('hover:border-gold hover:shadow-lg', full ? 'border-error/30 bg-error-bg text-error' : tag === 'Booked' ? 'border-warning/40 bg-warning-bg text-text' : tag ? 'border-info/30 bg-info/10 text-text' : 'border-border text-text hover:bg-gold/15'))}>
+                  {Number(iso.slice(8))}
+                  {tag && <span className="text-[9px] font-semibold uppercase leading-none">{tag}</span>}
+                </button>
+              </div>
             );
           }} />
+          {look && (
+            <div className="mt-3 rounded-xl border border-border bg-surface-hover p-3 text-xs">
+              <p className="font-semibold text-text">{fmtDate(look, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}</p>
+              {booked[look]?.length ? <p className="text-text-secondary">Booked time: {rangesText(booked[look], true)}</p> : null}
+              {events.filter((e) => e.date === look).map((e, n) => <p key={n} className="mt-1 text-text"><strong className={e.booked ? 'text-warning' : 'text-info'}>{e.booked ? 'Booked' : 'Enquiry'}</strong> · {e.name} · {e.type}</p>)}
+              {!booked[look]?.length && !events.some((e) => e.date === look) && <p className="text-success">Free — nothing booked.</p>}
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-[11px] text-text-secondary">
             <span className="flex flex-wrap items-center gap-3"><span className="flex items-center gap-1"><i className="size-2 rounded-full bg-warning" /> partly booked</span><span className="flex items-center gap-1"><i className="size-2 rounded-full bg-error" /> fully booked</span></span>
             <span className="flex gap-2">{dates.length > 0 && <button type="button" className="text-error hover:underline" onClick={() => onChange('')}>Clear</button>}<Button size="sm" variant="gold" onClick={() => setOpen(false)}>Done</Button></span>

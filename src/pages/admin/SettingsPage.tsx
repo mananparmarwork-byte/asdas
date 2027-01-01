@@ -1,3 +1,4 @@
+import { Link } from 'wouter';
 import { useEffect, useState } from 'react';
 import { Building2, CreditCard, Database, DatabaseBackup, Eye, FileClock, Globe, Hash, Loader2, Save, UserCircle, Users, Wallet } from 'lucide-react';
 import { ActivityTab, BillingTab, TeamTab } from './SettingsExtra';
@@ -24,7 +25,7 @@ const GROUPS: { name: string; tabs: { id: Tab; label: string; icon: React.ReactN
     { id: 'billing', label: 'Bill numbers', icon: <Hash size={17} /> },
   ] },
   { name: 'Team & data', tabs: [
-    { id: 'team', label: 'Team', icon: <Users size={17} /> },
+    { id: 'team', label: 'Branch manager logins', icon: <Users size={17} /> },
     { id: 'activity', label: 'Activity', icon: <FileClock size={17} /> },
     { id: 'backup', label: 'Backup & restore', icon: <DatabaseBackup size={17} /> },
     { id: 'system', label: 'System', icon: <Database size={17} /> },
@@ -105,6 +106,7 @@ export function SettingsPage({ initialTab = 'business' }: { initialTab?: Tab }) 
               );
             })}
           </div>
+        <div className="mt-3 space-y-1 border-t border-border/70 pt-3">{[['/admin/catalog', 'Services & pricing'], ['/admin/branches', 'Branch management']].map(([h, t]) => <Link key={h} href={h} className="block rounded-xl border border-border px-3 py-2 text-sm font-medium text-text-secondary hover:border-gold hover:text-text">{t}</Link>)}</div>
         </nav>
 
         <div className="min-w-0 space-y-6">

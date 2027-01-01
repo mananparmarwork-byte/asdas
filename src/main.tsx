@@ -5,7 +5,7 @@ import App from './App';
 import { LoadBar } from './components/LoadBar';
 import './index.css';
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true, refetchInterval: 2000 } } });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

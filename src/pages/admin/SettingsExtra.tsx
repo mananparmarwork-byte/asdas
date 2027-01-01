@@ -69,13 +69,14 @@ export function BillingTab() {
 /* -------------------------------------------------------------------- Team --- */
 // "Delete bills" is not a switch any more: employees can NEVER delete a bill (the database refuses it).
 const PERMS: { key: Exclude<keyof StaffPermissions, 'deleteBills' | 'oneLink'>; label: string; text: string }[] = [
-  { key: 'viewAllBills', label: 'See bills made by others', text: 'Off = an employee sees only the bills they created themselves.' },
+  { key: 'viewAllBills', label: 'See bills made by others', text: 'Off = a branch manager sees only the bills they created themselves.' },
   { key: 'editBills', label: 'Edit bills', text: 'Change customer, services, dates. The bill number can never change.' },
   { key: 'removePayments', label: 'Cancel received payments', text: 'Remove a payment that was recorded. Logged with the amount.' },
   { key: 'markBooked', label: 'Mark as booked / release booking', text: 'Blocks or frees the event dates.' },
   { key: 'staffCosts', label: 'Add outside expenses to bills', text: 'Enter what has to be paid to caterers, decorators and others.' },
   { key: 'staffPnl', label: 'See final profit of a bill', text: 'Works together with the expense switch above. Off = profit and P&L PDF stay hidden.' },
   { key: 'staffDues', label: 'Payment collection report', text: 'List of pending balances of their branch, with call and WhatsApp buttons.' },
+  { key: 'staffReports', label: 'Reports', text: 'Open Reports for their branch, download or send them, and send payment requests. Profit stays owner only.' },
   { key: 'discounts', label: 'Give discounts', text: 'Use the discount fields while making a bill.' },
 ];
 
@@ -135,7 +136,7 @@ export function TeamTab() {
   return (
     <div className="grid max-w-5xl gap-6 lg:grid-cols-2">
       <Card>
-        <CardHeader title="What employees can do" subtitle="Always allowed: make bills, take payments, see the calendar and estimate cost" />
+        <CardHeader title="What branch managers can do" subtitle="Always allowed: make bills, take payments, see the calendar and estimate cost" />
         <div className="space-y-4 p-5">
           <div className="flex items-start gap-3 rounded-xl border border-gold/30 bg-gold/[0.06] p-3.5">
             <Lock size={16} className="mt-0.5 shrink-0 text-gold" />
@@ -149,7 +150,7 @@ export function TeamTab() {
 
       <div className="space-y-6">
         <Card>
-          <CardHeader title="Employees" subtitle="People who can sign in with limited access" />
+          <CardHeader title="Branch managers" subtitle="People who can sign in with limited access" />
           {staff.isLoading ? <p className="p-5 text-sm text-text-secondary">Loading…</p> : staff.error ? <p className="p-5 text-sm text-error">{(staff.error as Error).message}. Run the latest supabase SQL files.</p> : (staff.data ?? []).length === 0 ? <p className="p-5 text-sm text-text-secondary">No employees yet.</p> : (
             <ul className="divide-y divide-border/60">
               {(staff.data ?? []).map((m) => (
@@ -176,9 +177,9 @@ export function TeamTab() {
         </Card>
 
         <Card>
-          <CardHeader title="Add an employee" subtitle={api ? 'Creates their login right here — no SQL needed' : 'Two quick steps in Supabase'} />
+          <CardHeader title="Add a branch manager" subtitle={api ? 'Creates their login right here — no SQL needed' : 'Two quick steps in Supabase'} />
           <div className="space-y-4 p-5">
-            <Field label="Employee email"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" autoComplete="off" /></Field>
+            <Field label="Branch manager email"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" autoComplete="off" /></Field>
             {multi && <Field label="Branch" hint="they only see this branch"><Select value={newBranch || main?.id || ''} onChange={(e) => setNewBranch(e.target.value)}>{activeBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>}
             {api ? (
               <>
@@ -187,7 +188,7 @@ export function TeamTab() {
                   <Button variant="outline" size="sm" onClick={() => setPassword(generatePassword())}>Generate strong password</Button>
                   {password && <Button variant="ghost" size="sm" onClick={() => void copyPw()}><Copy size={14} /> Copy</Button>}
                 </div>
-                <Button variant="gold" className="w-full" onClick={create} disabled={actions.create.isPending || !email.trim() || !password || Boolean(pwProblem)}>{actions.create.isPending ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />} Create employee login</Button>
+                <Button variant="gold" className="w-full" onClick={create} disabled={actions.create.isPending || !email.trim() || !password || Boolean(pwProblem)}>{actions.create.isPending ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />} Create branch manager login</Button>
                 <p className="text-xs text-text-disabled">The employee can only sign in with the email and password you set. There is no public sign-up. They can change the password and turn on two-step verification under My account.</p>
               </>
             ) : (

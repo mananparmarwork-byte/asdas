@@ -1,3 +1,4 @@
+import { usePermissions } from '@/lib/api';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Redirect, Route, Router, Switch } from 'wouter';
 import { useHashLocation } from 'wouter/use-hash-location';
@@ -48,6 +49,13 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 }
 
 /** Owners reach My account inside Settings; employees (who have no Settings) get the plain page. */
+function ReportsGate() {
+  const { isAdmin } = useSession();
+  const { permissions, isLoading } = usePermissions();
+  if (isAdmin || permissions.staffReports) return <Reports />;
+  return isLoading ? null : <Redirect to="/admin/new" />;
+}
+
 function AccountRoute() {
   const { isAdmin } = useSession();
   return isAdmin ? <SettingsPage initialTab="account" /> : <AccountPage />;
@@ -130,7 +138,7 @@ export default function App() {
             <Route path="/admin/team-tasks"><AdminLayout><TeamTasks /></AdminLayout></Route>
             <Route path="/admin/desk"><AdminLayout><Desk /></AdminLayout></Route>
             <Route path="/admin/pnl"><AdminLayout ownerOnly><PnL /></AdminLayout></Route>
-            <Route path="/admin/reports"><AdminLayout ownerOnly><Reports /></AdminLayout></Route>
+            <Route path="/admin/reports"><AdminLayout><ReportsGate /></AdminLayout></Route>
             <Route path="/admin/settings"><AdminLayout ownerOnly><SettingsPage /></AdminLayout></Route>
             <Route path="/admin/:rest*"><Redirect to="/admin" /></Route>
             <Route><NotFound /></Route>

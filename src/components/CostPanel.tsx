@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, FileDown, Pencil, Plus, Trash2, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { FileDown, Pencil, Plus, Trash2, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, Input, Select, useUi } from './ui';
 import { ExpensePresets } from './ExpensePresets';
 import { usePdfPreview } from './PdfPreview';
@@ -23,7 +23,6 @@ export function CostPanel({ quote, hideProfit = false }: { quote: Quote; hidePro
   const [label, setLabel] = useState('');
   const [estimated, setEstimated] = useState('');
   const [actual, setActual] = useState('');
-  const [toPay, setToPay] = useState(false);
   const [editing, setEditing] = useState<{ id: string; actual: string; estimated: string } | null>(null);
 
   const costs = quote.pricing.costs ?? [];
@@ -40,7 +39,7 @@ export function CostPanel({ quote, hideProfit = false }: { quote: Quote; hidePro
     const est = money(estimated), act = money(actual);
     if (est <= 0 && act <= 0) { toast('Enter an estimate, the amount actually spent, or both.', 'error'); return; }
     const name = label.trim() || categoryMeta(category).label;
-    save([...costs, { id: newId(), category, label: name, amount: act, ...(est > 0 ? { estimated: est } : {}), ...(toPay && act > 0 ? { paid: false } : {}) }], () => { setLabel(''); setEstimated(''); setActual(''); setToPay(false); });
+    save([...costs, { id: newId(), category, label: name, amount: act, ...(est > 0 ? { estimated: est } : {}), paid: false }], () => { setLabel(''); setEstimated(''); setActual(''); ; });
   };
 
   const patch = (id: string, change: Partial<QuoteCost>, done?: () => void) => save(costs.map((c) => (c.id === id ? { ...c, ...change } : c)), done);
@@ -98,7 +97,7 @@ export function CostPanel({ quote, hideProfit = false }: { quote: Quote; hidePro
                     {!isEditing && <span className="text-right"><span className="block font-semibold tabular text-text">{c.amount > 0 ? inr(c.amount) : <span className="text-text-disabled">not spent yet</span>}</span>{est > 0 && c.amount !== est && <span className="block text-[11px] tabular text-text-secondary">est. {inr(est)}{c.amount > 0 && <span className={d > 0 ? ' text-error' : ' text-success'}> ({d > 0 ? '+' : '−'}{inr(Math.abs(d))})</span>}</span>}</span>}
                     {!isEditing && (
                       <span className="flex shrink-0 items-center">
-                        {c.amount > 0 && <button type="button" onClick={() => patch(c.id, { paid: c.paid === false ? true : false })} disabled={busy} aria-label={c.paid === false ? 'Mark as paid' : 'Mark as still to pay'} title={c.paid === false ? 'Mark as paid' : 'Mark as still to pay'} className={cn('grid size-8 place-items-center rounded-lg hover:bg-surface-hover disabled:opacity-40', c.paid === false ? 'text-warning' : 'text-success')}><Check size={15} /></button>}
+                        {c.amount > 0 && <button type="button" onClick={() => patch(c.id, { paid: c.paid === false })} disabled={busy} className={cn('mr-1 rounded-lg border px-2.5 py-1 text-xs font-semibold disabled:opacity-40', c.paid === false ? 'border-warning bg-warning-bg text-text' : 'border-success/40 bg-success-bg text-success')}>{c.paid === false ? 'Unpaid · Mark paid' : '✓ Paid · Undo'}</button>}
                         <button type="button" onClick={() => setEditing({ id: c.id, actual: c.amount ? String(c.amount) : '', estimated: c.estimated ? String(c.estimated) : '' })} disabled={busy} aria-label={`Edit ${c.label}`} className="grid size-8 place-items-center rounded-lg text-text-disabled hover:bg-surface-hover hover:text-text disabled:opacity-40"><Pencil size={14} /></button>
                         <button type="button" onClick={() => remove(c)} disabled={busy} aria-label={`Remove ${c.label}`} className="grid size-8 place-items-center rounded-lg text-text-disabled hover:bg-error-bg hover:text-error disabled:opacity-40"><Trash2 size={14} /></button>
                       </span>
@@ -127,7 +126,6 @@ export function CostPanel({ quote, hideProfit = false }: { quote: Quote; hidePro
             <Input className="h-10" inputMode="decimal" placeholder="Estimate ₹" value={estimated} onChange={(e) => setEstimated(e.target.value.replace(/[^\d.]/g, ''))} aria-label="Estimated amount" />
             <Input className="h-10" inputMode="decimal" placeholder="Actual ₹" value={actual} onChange={(e) => setActual(e.target.value.replace(/[^\d.]/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} aria-label="Actual amount" />
           </div>
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-text-secondary"><input type="checkbox" checked={toPay} onChange={(e) => setToPay(e.target.checked)} className="size-4 accent-[#3478F6]" /> Not paid to the vendor yet</label>
           <Button variant="gold" className="w-full" onClick={add} loading={mutation.isPending} disabled={!writable}><Plus size={15} /> Add expense</Button>
         </div>
       </div>

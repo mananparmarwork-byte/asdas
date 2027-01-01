@@ -17,7 +17,7 @@ export function TeamTasks() {
   const { isAdmin } = useSession();
   const { activeBranches, info, isLoading } = useBranchScope();
   const { toast } = useUi();
-  const data = useQuery({ queryKey: ['team-tasks'], refetchInterval: 5000, retry: false, queryFn: async () => ({
+  const data = useQuery({ queryKey: ['team-tasks'], refetchInterval: 2000, retry: false, queryFn: async () => ({
     people: check(await db().from('branch_people').select('*').order('created_at')) as Person[],
     tasks: check(await db().from('branch_tasks').select('*').order('created_at')) as Task[],
   }) });
@@ -52,7 +52,7 @@ function BranchTeam({ view, branchId, name, others, allPeople, allTasks }: { vie
   const [typing, setTyping] = useState(false);
   const [tab, setTab] = useState<'today' | 'daily' | 'auto'>('today');
   const [editing, setEditing] = useState<{ id: string; title: string; who: string } | null>(null);
-  const photos = useQuery({ queryKey: ['photo-ids'], retry: false, refetchInterval: 5000, queryFn: async () => (check(await db().from('task_photos').select('task_id')) as { task_id: string }[]).map((x) => x.task_id) });
+  const photos = useQuery({ queryKey: ['photo-ids'], retry: false, refetchInterval: 2000, queryFn: async () => (check(await db().from('task_photos').select('task_id')) as { task_id: string }[]).map((x) => x.task_id) });
   const today = new Date().setHours(0, 0, 0, 0);
   const [login, setLogin] = useState({ id: '', email: '', password: '' });
   const tasks = all.filter((t) => !t.done_at || Date.parse(t.done_at) >= new Date().setHours(0, 0, 0, 0));

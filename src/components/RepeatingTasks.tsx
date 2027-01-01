@@ -23,7 +23,7 @@ export function RepeatingTasks({ branchId, people, tasks, photoIds, onNewTask, o
   const { toast, confirm } = useUi();
   const [daily, setDaily] = useState<typeof NEW_DAILY | null>(null);
   const [rule, setRule] = useState<typeof NEW_RULE | null>(null);
-  const dailies = useQuery({ queryKey: ['daily', branchId], enabled: !rulesOnly, retry: false, refetchInterval: 5000, queryFn: async () => check(await db().from('daily_tasks').select('*').eq('branch_id', branchId).order('at_time')) as Daily[] });
+  const dailies = useQuery({ queryKey: ['daily', branchId], enabled: !rulesOnly, retry: false, refetchInterval: 2000, queryFn: async () => check(await db().from('daily_tasks').select('*').eq('branch_id', branchId).order('at_time')) as Daily[] });
   const rules = useQuery({ queryKey: ['task-rules', branchId], retry: false, queryFn: async () => check(await db().from('task_rules').select('*').eq('branch_id', branchId)) as Rule[] });
   const act = async (job: () => Promise<unknown>) => { try { await job(); await Promise.all([dailies.refetch(), rules.refetch()]); } catch (e) { toast((e as Error).message, 'error'); } };
   const remove = async (table: 'daily_tasks' | 'task_rules', id: string, title: string) => {

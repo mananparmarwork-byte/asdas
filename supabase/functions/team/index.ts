@@ -70,9 +70,10 @@ Deno.serve(async (req) => {
     const call = crypto.randomUUID();
     const ring = () => push([p.user_id], '📞 Your manager is calling', 'Please come now.', './#/my-tasks', call);
     const sent = await ring();
-    // ring again every 4 seconds (about 30 seconds in all) so a locked phone keeps buzzing
+    // 10 notifications in about 5 seconds, so it sounds close to a ringtone
     if (sent) (globalThis as unknown as { EdgeRuntime: { waitUntil: (job: Promise<unknown>) => void } }).EdgeRuntime.waitUntil((async () => {
-      for (let i = 0; i < 7; i++) { await new Promise((r) => setTimeout(r, 4000)); await ring(); }
+      for (let i = 0; i < 9; i++) { await new Promise((r) => setTimeout(r, 500)); void ring(); }
+      await new Promise((r) => setTimeout(r, 3000)); // let the last sends finish
     })());
     return sent ? json({ sent }) : json({ error: 'They have not turned on notifications.' }, 400);
   }

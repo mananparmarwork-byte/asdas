@@ -9,10 +9,10 @@ export function AttendanceToday({ people }: { people: Person[] }) {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const day = today;
   const [past, setPast] = useState(false);
-  const shift = useQuery({ queryKey: ['team-shift', day], refetchInterval: 5000, retry: false, queryFn: async () =>
+  const shift = useQuery({ queryKey: ['team-shift', day], refetchInterval: 2000, retry: false, queryFn: async () =>
     check(await db().from('attendance').select('person_id, in_at, out_at').eq('day', day)) as { person_id: string; in_at: string; out_at: string | null }[] });
   const [photo, setPhoto] = useState<{ src: string; caption: string } | null>(null);
-  const pics = useQuery({ queryKey: ['shift-pics', day], refetchInterval: 5000, retry: false, queryFn: async () => {
+  const pics = useQuery({ queryKey: ['shift-pics', day], refetchInterval: 2000, retry: false, queryFn: async () => {
     const ids = async (c: string) => (check(await db().from('attendance').select('person_id').eq('day', day).not(c, 'is', null)) as { person_id: string }[]).map((x) => x.person_id);
     return { in: await ids('in_photo'), out: await ids('out_photo') };
   } });

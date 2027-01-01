@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, Bookmark, Check, ChevronRight, Copy, Download
 import { Brand } from '@/components/Logo';
 import { Button, Card, Field, Input, Select, Spinner, Switch, useUi } from '@/components/ui';
 import { DatePicker } from '@/components/DatePicker';
-import { useBookedTimes, useBusiness, useCatalog, useCreateQuote, useNextBillNumber, usePayment, usePermissions, useQuote, useSession, useSubscription, useUpdateQuote } from '@/lib/api';
+import { useBookedTimes, useBusiness, useCatalog, useCreateQuote, useNextBillNumber, usePayment, usePermissions, useQuote, useQuotes, useSession, useSubscription, useUpdateQuote } from '@/lib/api';
 import { hasAnySlots, isRangeComplete, isRangeValid, normalizeEventSlots, normalizeRange, occupancyEntries, rangesOverlap, rangesText, scheduleLines } from '@/lib/booking';
 import { cn, formatEventDates, inr, localISODate, num, parseEventDates } from '@/lib/format';
 import { computeTotals, discountLabel, lineTotal, quoteAdvance, quoteDates } from '@/lib/pricing';
@@ -85,6 +85,7 @@ export function Estimator({ embedded = false, editRef = '' }: { embedded?: boole
   /* the branch this bill belongs to: owner picks (default: the branch being viewed, else Main); an employee's branch is set by the database */
   const branchId = editQuote?.branchId ?? (branchPick || (scope !== ALL ? scope : main?.id));
   const bookedQuery = useBookedTimes(isStaff ? undefined : branchId);
+  const { data: allQuotes = [] } = useQuotes();
   const summaryRef = useRef<HTMLDivElement>(null);
 
   /* ---- draft handling: a new quote is remembered on this device; an edit never touches it ---- */
@@ -381,13 +382,14 @@ export function Estimator({ embedded = false, editRef = '' }: { embedded?: boole
             <Field label="Customer name" required error={errors.name}><Input value={details.name} onChange={(e) => set('name', e.target.value)} placeholder="Full name" autoComplete="name" /></Field>
             <Field label="Mobile number" required error={errors.mobile} hint="10 digits"><Input value={details.mobile} onChange={(e) => set('mobile', e.target.value)} inputMode="tel" placeholder="98765 43210" autoComplete="tel" /></Field>
             <Field label="E-mail" error={errors.email} hint="Optional · for payment reminders"><Input type="email" value={details.email} onChange={(e) => set('email', e.target.value.trim())} inputMode="email" placeholder="name@example.com" autoComplete="email" /></Field>
+            <Field label="Customer PAN number" error={errors.customerPan} hint="Optional"><Input value={details.customerPan} onChange={(e) => set('customerPan', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))} placeholder="ABCDE1234F" className="font-mono" autoCapitalize="characters" spellCheck={false} /></Field>
             <h3 className="col-span-full border-b border-border/70 pb-1 text-xs font-semibold uppercase tracking-wide text-gold">2 · Event</h3>
             <Field label="Event type" required error={errors.eventType}>
               <Select value={details.eventType} onChange={(e) => set('eventType', e.target.value)}><option value="">Choose event type</option>{EVENT_TYPES.map((t) => <option key={t}>{t}</option>)}</Select>
             </Field>
             {details.eventType === 'Other' ? <Field label="Occasion" required error={errors.otherEventType}><Input value={details.otherEventType} onChange={(e) => set('otherEventType', e.target.value)} placeholder="e.g. Baby shower" /></Field> : null}
             <Field label="Number of guests" required error={errors.guests} hint="Food is priced per guest"><Input type="number" min={1} value={details.guests} onChange={(e) => set('guests', e.target.value)} inputMode="numeric" /></Field>
-            <Field as="div" label="Event date & time" required className="col-span-full"><DatePicker value={details.eventDate} slots={slots} booked={booked} error={errors.eventDate} allowPast={editQuote ? quoteDates(editQuote.customer) : []} onChange={(v) => { set('eventDate', v); }} onSlotsChange={setSlots} /></Field>
+            <Field as="div" label="Event date & time" required className="col-span-full"><DatePicker events={session ? allQuotes.filter((q) => q.reference !== editQuote?.reference && (!branchId || !q.branchId || q.branchId === branchId)).flatMap((q) => quoteDates(q.customer).map((date) => ({ date, name: q.customer.name, type: q.customer.eventType, booked: q.status === 'confirmed' }))) : []} value={details.eventDate} slots={slots} booked={booked} error={errors.eventDate} allowPast={editQuote ? quoteDates(editQuote.customer) : []} onChange={(v) => { set('eventDate', v); }} onSlotsChange={setSlots} /></Field>
             <h3 className="col-span-full border-b border-border/70 pb-1 text-xs font-semibold uppercase tracking-wide text-gold">3 · Bill details (optional)</h3>
             <Field label="Bill number" error={errors.billNumber} hint={editing ? 'Locked' : isAdmin ? 'Automatic · you can change it' : session ? 'Automatic' : 'Given when saved'}>
               <Input value={shownNumber} onChange={(e) => set('billNumber', e.target.value)} readOnly={!isAdmin || editing} disabled={editing || !session} placeholder={session ? 'Loading…' : 'Assigned when saved'} className={cn('font-mono', (!isAdmin || editing) && 'cursor-not-allowed text-gold')} aria-readonly={!isAdmin || editing} />
@@ -400,7 +402,6 @@ export function Estimator({ embedded = false, editRef = '' }: { embedded?: boole
               </Field>
             )}
             <Field label="Customer GST number" hint="Optional · shown on the bill"><Input value={details.customerGstNumber} onChange={(e) => set('customerGstNumber', e.target.value.toUpperCase().slice(0, 15))} placeholder="22AAAAA0000A1Z5" /></Field>
-            <Field label="Customer PAN number" error={errors.customerPan} hint="Optional · shown on the bill"><Input value={details.customerPan} onChange={(e) => set('customerPan', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))} placeholder="ABCDE1234F" className="font-mono" autoCapitalize="characters" spellCheck={false} /></Field>
           </div>
         </Card>
 

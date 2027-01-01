@@ -6,6 +6,7 @@ import { words, type Lang } from '@/lib/words';
 import { TakePhoto } from '@/components/TaskPhoto';
 import { CameraShot } from '@/components/CameraShot';
 import { Ringer } from '@/components/Ringer';
+import { ringAudio } from '@/lib/ringAudio';
 import { QuickTask } from '@/components/TaskForms';
 import { RepeatingTasks } from '@/components/RepeatingTasks';
 import { Button, Card, CardHeader, Modal, useUi } from '@/components/ui';
@@ -20,11 +21,11 @@ export function MyTasks() {
     const { data } = db().auth.onAuthStateChange((_e, s) => setUid(s?.user.id ?? null));
     return () => data.subscription.unsubscribe();
   }, []);
-  const q = useQuery({ queryKey: ['my-tasks', uid], enabled: Boolean(uid), refetchInterval: 5000, queryFn: async () => ({
+  const q = useQuery({ queryKey: ['my-tasks', uid], enabled: Boolean(uid), refetchInterval: 2000, queryFn: async () => ({
     people: check(await db().from('branch_people').select('*')) as Person[],
     tasks: check(await db().from('branch_tasks').select('*').or(`done_at.is.null,done_at.gte.${new Date(new Date().setHours(0, 0, 0, 0)).toISOString()}`).lte('notify_at', new Date().toISOString()).order('due_at', { nullsFirst: true })) as Task[],
   }) });
-  const enquiries = useQuery({ queryKey: ['my-enquiries', uid], enabled: Boolean(uid), refetchInterval: 5000, retry: false,
+  const enquiries = useQuery({ queryKey: ['my-enquiries', uid], enabled: Boolean(uid), refetchInterval: 2000, retry: false,
     queryFn: async () => check(await db().rpc('team_enquiries')) as { reference: string; name: string; mobile: string; event_type: string; event_date: string }[] });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['my-tasks'] });
   const attempt = async (job: () => Promise<unknown>, ok?: string) => { try { await job(); if (ok) toast(ok); refresh(); } catch (e) { toast((e as Error).message, 'error'); } };
@@ -33,9 +34,9 @@ export function MyTasks() {
 
   const [lang, setLang] = useState<Lang>(() => { try { const v = localStorage.getItem('lang'); return v === 'hi' || v === 'gu' ? v : 'en'; } catch { return 'en'; } });
   const w = words[lang];
-  const shift = useQuery({ queryKey: ['my-shift', uid], enabled: Boolean(uid), refetchInterval: 5000, retry: false, queryFn: async () =>
+  const shift = useQuery({ queryKey: ['my-shift', uid], enabled: Boolean(uid), refetchInterval: 2000, retry: false, queryFn: async () =>
     check(await db().from('attendance').select('person_id, in_at, out_at').eq('day', new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))) as { person_id: string; in_at: string; out_at: string | null }[] });
-  const photos = useQuery({ queryKey: ['my-photos', uid], enabled: Boolean(uid), refetchInterval: 5000, retry: false, queryFn: async () =>
+  const photos = useQuery({ queryKey: ['my-photos', uid], enabled: Boolean(uid), refetchInterval: 2000, retry: false, queryFn: async () =>
     check(await db().from('task_photos').select('task_id')) as { task_id: string }[] });
   const [camera, setCamera] = useState('');
   const [settings, setSettings] = useState(false);
@@ -72,7 +73,7 @@ export function MyTasks() {
           <h1 className="truncate text-base font-semibold text-text">{me ? label(me) : w.tasks}</h1>
           {me && <p className="text-xs text-text-secondary">{w.in} {at(s?.in_at)} · {w.leave} {at(s?.out_at)}</p>}
         </div>
-        {me && <Button size="sm" variant={s ? 'outline' : 'gold'} disabled={Boolean(s?.out_at)} onClick={() => setCamera(!s ? w.in : w.leave)}>{!s ? w.in : s.out_at ? w.bye : w.leave}</Button>}
+        {me && <Button size="sm" variant={s ? 'outline' : 'gold'} disabled={Boolean(s?.out_at)} onClick={() => { if (!s) ringAudio.start(); else ringAudio.stop(); setCamera(!s ? w.in : w.leave); }}>{!s ? w.in : s.out_at ? w.bye : w.leave}</Button>}
         <Button size="sm" variant="ghost" aria-label="Settings" onClick={() => setSettings(true)}>⚙️</Button>
       </header>
     ); })()}
