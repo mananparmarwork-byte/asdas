@@ -63,13 +63,9 @@ export function buildUpiUri(s: Pick<PaymentSettings, 'upiId' | 'payeeName'>, amo
   return `upi://pay?pa=${s.upiId.trim()}&pn=${encodeURIComponent(s.payeeName.trim())}&am=${Math.max(0, amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent(note.slice(0, 60))}`;
 }
 
-export function bankDetailsText(s: PaymentSettings) {
-  return [
-    s.accountHolder && `Account name: ${s.accountHolder}`,
-    s.accountNumber && `Account number: ${s.accountNumber}`,
-    s.ifsc && `IFSC: ${s.ifsc}`,
-    s.bankName && `Bank: ${s.bankName}${s.branch ? `, ${s.branch}` : ''}`,
-  ].filter(Boolean).join('\n');
+/** Payments are Cash or UPI only, so no bank details are printed or shared. */
+export function bankDetailsText(_s: PaymentSettings) {
+  return '';
 }
 
 export function whatsappLink(mobile: string, message: string) {

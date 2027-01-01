@@ -208,7 +208,6 @@ export function BillingPage() {
             ) : <p className="rounded-xl border border-border bg-input p-4 text-sm text-text-secondary">{wantsAnything && q ? 'No payment is needed for this choice.' : 'Choose what you want to pay for. The QR code appears here with the exact amount.'}</p>}
 
             {info.upi && <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-input px-4 py-3"><div className="min-w-0"><p className="text-[11px] uppercase tracking-wide text-text-disabled">UPI ID{info.payee ? ` · ${info.payee}` : ''}</p><p className="truncate font-mono text-sm text-text">{info.upi}</p></div><Button size="sm" variant="outline" onClick={() => void copy(info.upi ?? '', 'UPI ID')}><Copy size={13} /> Copy</Button></div>}
-            {info.bankText && <details className="rounded-xl border border-border bg-input px-4 py-3 text-sm"><summary className="cursor-pointer text-text-secondary">Pay by bank transfer instead</summary><p className="mt-2 whitespace-pre-line text-text">{info.bankText}</p></details>}
 
             <div className="space-y-4 border-t border-border/70 pt-5">
               {pending.length > 0 && <p className="rounded-xl border border-warning/40 bg-warning-bg px-3 py-2 text-xs text-warning">You already have {pending.length} request{pending.length === 1 ? '' : 's'} waiting for approval. Only send another if this is a different payment.</p>}

@@ -14,7 +14,7 @@ type Chip = 'this' | 'last' | 'last30' | 'all' | 'custom';
 
 const BUCKET_LABEL: Record<CollectBucket, string> = { overdue: 'Pending (overdue)', due_soon: 'Due in 7 days', upcoming: 'Upcoming (8–30 days)', autopay: 'Autopay due (older accounts)', later: 'Later (31+ days)', none: 'No due date' };
 const BUCKET_ORDER: CollectBucket[] = ['overdue', 'due_soon', 'upcoming', 'autopay', 'later', 'none'];
-const METHODS = ['UPI', 'Cash', 'Bank transfer', 'Cheque', 'Other'];
+const METHODS = ['UPI', 'Cash'];
 const ACTION_LABEL: Record<FollowUpAction, string> = { email: 'E-mail reminder sent', whatsapp: 'WhatsApp reminder opened', copy: 'Reminder text copied', call: 'Phone call', note: 'Note', collected: 'Payment collected' };
 
 /* ----------------------------------------------------------------------- helpers --- */

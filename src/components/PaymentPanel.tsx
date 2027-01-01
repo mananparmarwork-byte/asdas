@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Banknote, Copy, Landmark, Loader2, MessageCircle, QrCode, Smartphone, Trash2 } from 'lucide-react';
+import { Banknote, Copy, Loader2, MessageCircle, QrCode, Smartphone, Trash2 } from 'lucide-react';
 import { Link } from 'wouter';
 import { Badge, Button, Card, CardHeader, Field, Input, useUi } from './ui';
 import { PaymentBadge } from './PaymentBadge';
@@ -7,7 +7,7 @@ import { useLogActivity, usePayment, usePermissions, useSession, useSubscription
 import { paymentReceived, paymentRemoved, paymentRequest } from '@/lib/activity';
 import { fmtDateTime, inr } from '@/lib/format';
 import { quotePaymentState } from '@/lib/pricing';
-import { bankDetailsText, buildUpiUri, isValidUpiId, newId, whatsappLink } from '@/lib/settings';
+import { buildUpiUri, isValidUpiId, newId, whatsappLink } from '@/lib/settings';
 import { qrCardBlob, qrDataUrl } from '@/lib/qr';
 import type { PaymentKind, PaymentMethod, Quote, QuotePayment } from '@/lib/types';
 
@@ -15,7 +15,6 @@ const ADVANCE_PERCENT = 25;
 const METHODS: { id: PaymentMethod; label: string; icon: React.ReactNode }[] = [
   { id: 'upi', label: 'UPI', icon: <Smartphone size={14} /> },
   { id: 'cash', label: 'Cash', icon: <Banknote size={14} /> },
-  { id: 'bank', label: 'Bank', icon: <Landmark size={14} /> },
 ];
 
 function requestText(i: { name: string; type: string; amount: string; upi: string; payee: string; after: string; full: boolean }) {
@@ -64,7 +63,6 @@ export function PaymentPanel({ quote }: { quote: Quote }) {
   const upiReady = isValidUpiId(settings.upiId);
   const uri = upiReady && applied > 0 ? buildUpiUri(settings, applied, quote.customer.eventType || 'Booking') : '';
   const progress = pricing.grandTotal > 0 ? Math.min(100, Math.round((received / pricing.grandTotal) * 100)) : 0;
-  const bank = bankDetailsText(settings);
 
   useEffect(() => {
     let cancelled = false;
@@ -132,7 +130,7 @@ export function PaymentPanel({ quote }: { quote: Quote }) {
             <Field label="Amount (₹)" hint={`Max ${inr(balance)}`}><Input type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
             <div>
               <p className="mb-1.5 text-xs font-medium text-text-secondary">Received by</p>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {METHODS.map((m) => <button key={m.id} type="button" onClick={() => setMethod(m.id)} className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-colors ${method === m.id ? 'border-gold bg-gold/10 text-gold' : 'border-border text-text-secondary hover:border-steel-blue'}`}>{m.icon}{m.label}</button>)}
               </div>
             </div>
@@ -153,7 +151,6 @@ export function PaymentPanel({ quote }: { quote: Quote }) {
                   </div>
                 </div>
               )}
-              {bank && <div className="mt-3 border-t border-border/70 pt-3"><pre className="whitespace-pre-wrap font-sans text-xs text-text-secondary">{bank}</pre><button type="button" className="mt-1 text-xs text-gold hover:underline" onClick={() => copy('Bank details', bank)}>Copy bank details</button></div>}
             </div>
           </>
         )}

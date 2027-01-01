@@ -40,7 +40,7 @@ export const DEMOS: Demo[] = [
   { title: 'From enquiry to booked date', text: 'Customers fill your enquiry link. You complete the quotation, mark it booked, and the calendar blocks that time.', screen: 'Bookings',
     steps: ['Enquiry arrives', 'Call the customer', 'Complete quotation', 'Mark as booked'],
     rows: [['Priya Shah, wedding, 400 guests', 'Draft'], ['Date and time confirmed by phone', '12th'], ['Catering 400 × ₹600 + decor ₹45,000', '₹2,85,000'], ['Bill status', 'Booked']], done: 'The 12th is now blocked on the calendar', extra: calendar },
-  { title: 'Know who has paid and who has not', text: 'Record UPI, cash or bank payments against the right bill, then send the invoice or a reminder.', screen: 'Payments',
+  { title: 'Know who has paid and who has not', text: 'Record UPI or cash payments against the right bill, then send the invoice or a reminder.', screen: 'Payments',
     steps: ['Open the bill', 'Record advance', 'Check balance', 'Send reminder'],
     rows: [['Grand total', '₹2,85,000'], ['Advance received by UPI', '₹1,00,000'], ['Balance due', '₹1,85,000'], ['WhatsApp message prepared', 'You press Send']], done: 'Payment saved on the bill' },
   { title: 'See what each event really earns', text: 'Add what you have to pay others. Profit and margin update, with a P&L PDF for your records.', screen: 'Expenses & P&L',

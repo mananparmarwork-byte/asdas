@@ -44,7 +44,7 @@ export function PnL() {
 
   return (
     <div className="space-y-6">
-      <div><h2 className="font-display text-2xl font-semibold text-text">Profit & Loss</h2><p className="mt-1 text-sm text-text-secondary">Booked and completed events. Open a bill to add what you have to pay others.</p></div>
+      <div><h2 className="font-display text-2xl font-semibold text-text">Profit & Loss</h2><p className="mt-1 text-sm text-text-secondary">Profit = money from the event minus what you pay out. Tap a bill below to add its costs.</p></div>
       <Card className="flex flex-wrap items-center gap-3 p-4">
         <RangePicker value={range} onChange={setRange} earliest={span.first} latest={span.last} grouping={false} />
         <Select className="h-10 w-48" value={show} onChange={(e) => setShow(e.target.value as typeof show)} aria-label="Event state"><option value="all">Booked + completed</option><option value="booked">Booked (upcoming)</option><option value="completed">Completed</option></Select>
@@ -72,7 +72,7 @@ export function PnL() {
                         <Badge tone={completed ? 'success' : 'info'}>{completed ? 'Completed' : 'Booked'}</Badge>
                       </span>
                       <span className="grid w-full grid-cols-3 gap-4 text-right tabular sm:w-auto sm:min-w-[22rem]">
-                        {([['Revenue', p.revenue, 'text-text'], ['Costs', p.costs, 'text-text'], [p.profit < 0 ? 'Loss' : 'Profit', p.profit, p.profit < 0 ? 'text-error' : 'text-success']] as const).map(([label, value, tone]) => (
+                        {([['You earn', p.revenue, 'text-text'], ['You pay', p.costs, 'text-text'], [p.profit < 0 ? 'Loss' : 'You keep', p.profit, p.profit < 0 ? 'text-error' : 'text-success']] as const).map(([label, value, tone]) => (
                           <span key={label}><span className="block text-xs text-text-secondary">{label}</span><span className={`block text-sm font-semibold ${tone}`}>{inr(value)}</span></span>
                         ))}
                         {!p.hasCosts && <span className="col-span-3 text-xs text-text-secondary">Costs not added yet</span>}

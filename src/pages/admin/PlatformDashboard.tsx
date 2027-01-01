@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { db } from '@/lib/team';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CalendarClock, Copy, Download, KeyRound, Loader2, RefreshCw, Save, Search, TrendingUp, Users } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, Select, Spinner, Textarea, useUi } from '@/components/ui';
@@ -264,6 +266,15 @@ function ManageModal({ row, onClose }: { row: SubRow; onClose: () => void }) {
   const { all: plans } = usePlans();
   const { grantAccess, setNote } = usePlatformActions();
   const quick = useSetTenantSubscription();
+  const client = useQueryClient();
+  const changeDate = async () => {
+    const end = new Date(`${until}T23:59:59`);
+    if (!until || Number.isNaN(end.getTime()) || end.getTime() <= Date.now()) { toast('Choose today or a later date. To stop access now, use Suspend.', 'error'); return; }
+    if (!(await confirm({ title: `Change end date for ${row.name}?`, text: `Access will end on ${fmtDate(end.toISOString())}. No payment is recorded.`, confirmLabel: 'Change date' }))) return;
+    const { error } = await db().rpc('platform_set_end_date', { p_tenant: row.id, p_until: end.toISOString() });
+    if (error) { toast(error.message, 'error'); return; }
+    await client.invalidateQueries(); toast(`${row.name} now has access until ${fmtDate(end.toISOString())}.`); onClose();
+  };
   const { data: payments = [], isLoading: loadingPay } = useTenantPayments(row.id);
 
   const running = row.endsAt && row.daysLeft != null && row.daysLeft >= 0 && row.daysLeft < 3650 ? new Date(row.endsAt) : new Date();
@@ -283,7 +294,7 @@ function ManageModal({ row, onClose }: { row: SubRow; onClose: () => void }) {
   };
   const saveNote = () => setNote.mutate({ tenantId: row.id, note }, { onSuccess: () => toast('Note saved.'), onError: (e) => toast(e.message, 'error') });
   const act = (status: 'active' | 'expired' | null, days: number, msg: string) => quick.mutate({ tenantId: row.id, status, extendDays: days }, { onSuccess: () => toast(msg), onError: (e) => toast(e.message, 'error') });
-  const suspend = async () => { if (await confirm({ title: `Suspend ${row.name}?`, text: 'They can still view their data but cannot create or change anything until you give access again or they pay.', confirmLabel: 'Suspend', danger: true })) act('expired', 0, `${row.name} suspended.`); };
+  const suspend = async () => { if (await confirm({ title: `Suspend ${row.name}?`, text: 'Their remaining days become 0. They can still view their data but cannot create or change anything until you set a new end date or they pay.', confirmLabel: 'Suspend', danger: true })) act('expired', 0, `${row.name} suspended.`); };
 
   return (
     <Modal title={row.name} eyebrow="Manage customer" onClose={onClose} width="max-w-2xl">
@@ -308,11 +319,11 @@ function ManageModal({ row, onClose }: { row: SubRow; onClose: () => void }) {
           {row.autopay && <p className="rounded-xl border border-warning/40 bg-warning-bg px-3 py-2 text-xs text-warning">This is an older account that was set to renew by itself, so an automatic charge may still happen.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Plan" hint="shown to them"><Select value={period} onChange={(e) => setPeriod(e.target.value)}><option value="">Keep current ({row.planName ?? 'none'})</option>{plans.map((p) => <option key={p.period} value={p.period}>{p.name}{p.active ? '' : ' (off)'}</option>)}</Select></Field>
-            <Field label="Access until" required><Input type="date" value={until} min={dateInput(addDays(new Date(), 1))} onChange={(e) => setUntil(e.target.value)} /></Field>
+            <Field label="Access until" required><Input type="date" value={until} min={dateInput(new Date())} onChange={(e) => setUntil(e.target.value)} /></Field>
           </div>
-          <div className="flex flex-wrap gap-2">{[30, 90, 180, 365].map((n) => <button key={n} type="button" onClick={() => setUntil(dateInput(addDays(running, n)))} className="rounded-full border border-border px-3 py-1 text-xs text-text-secondary hover:text-text">+{n === 365 ? '1 year' : `${n} days`}</button>)}</div>
+          <div className="flex flex-wrap gap-2">{[30, 90, 180, 365].map((n) => <button key={n} type="button" onClick={() => setUntil(dateInput(addDays(running, n)))} className="rounded-full border border-border px-3 py-1 text-xs text-text-secondary hover:text-text">+{n === 365 ? '1 year' : `${n} days`}</button>)}{[7, 30].map((n) => <button key={-n} type="button" onClick={() => setUntil((u) => dateInput(addDays(new Date(`${u}T12:00:00`), -n)))} className="rounded-full border border-error/30 px-3 py-1 text-xs text-error">−{n} days</button>)}</div>
           <div className="grid gap-3 sm:grid-cols-2">
-            {([['free', 'Free access', 'You are giving it for free'], ['paid', 'They paid me', 'Cash, UPI or bank transfer']] as const).map(([k, t, s]) => (
+            {([['free', 'Free access', 'You are giving it for free'], ['paid', 'They paid me', 'Cash or UPI']] as const).map(([k, t, s]) => (
               <button key={k} type="button" onClick={() => setKind(k)} className={cn('rounded-xl border p-3 text-left transition-colors', kind === k ? 'border-gold bg-gold/10' : 'border-border hover:border-gold/50')}><p className="text-sm font-medium text-text">{t}</p><p className="text-xs text-text-secondary">{s}</p></button>
             ))}
           </div>
@@ -320,6 +331,7 @@ function ManageModal({ row, onClose }: { row: SubRow; onClose: () => void }) {
           <Field label="Private note" hint="only you see it"><Textarea rows={2} maxLength={300} value={note} onChange={(e) => setNoteText(e.target.value)} placeholder="e.g. Friend of owner, promised 3 months free" /></Field>
           <div className="flex flex-wrap gap-2">
             <Button variant="gold" onClick={give} disabled={grantAccess.isPending}>{grantAccess.isPending ? <Loader2 size={15} className="animate-spin" /> : <KeyRound size={15} />} Give access</Button>
+            <Button variant="outline" onClick={() => void changeDate()}>Change end date only</Button>
             <Button variant="outline" onClick={saveNote} disabled={setNote.isPending}><Save size={15} /> Save note only</Button>
           </div>
         </section>
@@ -329,7 +341,6 @@ function ManageModal({ row, onClose }: { row: SubRow; onClose: () => void }) {
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => act(null, 7, `+7 days for ${row.name}.`)} disabled={quick.isPending}>+7 days</Button>
             <Button size="sm" variant="outline" onClick={() => act(null, 30, `+30 days for ${row.name}.`)} disabled={quick.isPending}>+30 days</Button>
-            <Button size="sm" variant="soft" onClick={() => act('active', 0, `${row.name} activated.`)} disabled={quick.isPending}>Activate</Button>
             <Button size="sm" variant="danger" onClick={() => void suspend()} disabled={quick.isPending}>Suspend</Button>
           </div>
         </section>

@@ -9,7 +9,7 @@ import { useBackupStatus } from '@/lib/dataTools';
 import { Badge, Button, Card, CardHeader, Field, Input, Switch, Textarea, useUi } from '@/components/ui';
 import { backendMode, useBusiness, usePayment, useSaveSettings, useSubscription } from '@/lib/api';
 import { sampleQuote } from '@/lib/backend';
-import { isValidGstin, isValidIfsc, isValidUpiId } from '@/lib/settings';
+import { isValidGstin, isValidUpiId } from '@/lib/settings';
 import type { BusinessProfile, PaymentSettings } from '@/lib/types';
 import { buildBillBlob } from '@/pdf/generate';
 import { usePdfPreview } from '@/components/PdfPreview';
@@ -78,7 +78,6 @@ export function SettingsPage({ initialTab = 'business' }: { initialTab?: Tab }) 
   };
   const submitPayment = () => {
     if (p.upiId && !isValidUpiId(p.upiId)) { toast('Enter a valid UPI ID, e.g. name@bank.', 'error'); return; }
-    if (p.ifsc && !isValidIfsc(p.ifsc)) { toast('IFSC should look like HDFC0001234.', 'error'); return; }
     savePayment.mutate(p, { onSuccess: () => toast('Payment details saved.'), onError: (e) => toast(e.message, 'error') });
   };
   const { preview: openPreview, element: previewElement } = usePdfPreview();
@@ -150,12 +149,6 @@ export function SettingsPage({ initialTab = 'business' }: { initialTab?: Tab }) 
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <Field label="UPI ID" hint="e.g. venue@okhdfcbank"><Input value={p.upiId} onChange={(e) => ps('upiId', e.target.value.trim())} /></Field>
             <Field label="Payee name"><Input value={p.payeeName} onChange={(e) => ps('payeeName', e.target.value)} /></Field>
-            <div className="gold-rule sm:col-span-2" />
-            <Field label="Account holder"><Input value={p.accountHolder} onChange={(e) => ps('accountHolder', e.target.value)} /></Field>
-            <Field label="Bank name"><Input value={p.bankName} onChange={(e) => ps('bankName', e.target.value)} /></Field>
-            <Field label="Account number"><Input value={p.accountNumber} onChange={(e) => ps('accountNumber', e.target.value)} inputMode="numeric" /></Field>
-            <Field label="IFSC"><Input value={p.ifsc} onChange={(e) => ps('ifsc', e.target.value.toUpperCase())} /></Field>
-            <Field label="Branch" className="sm:col-span-2"><Input value={p.branch} onChange={(e) => ps('branch', e.target.value)} /></Field>
           </div>
           <div className="flex justify-end border-t border-border/70 px-5 py-4"><Button variant="gold" onClick={submitPayment} disabled={savePayment.isPending}>{savePayment.isPending ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Save payment details</Button></div>
         </Card>

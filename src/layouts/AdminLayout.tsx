@@ -19,25 +19,25 @@ import { cn, initials } from '@/lib/format';
 
 // `owner: true` = only the owner sees it. Employees get: New bill, Bills (take payments), Calendar.
 // `group`: the heading it sits under in the sidebar.
-type NavGroup = 'Overview' | 'Operations' | 'Finance' | 'Business management' | 'System' | 'Management';
+type NavGroup = 'Overview' | 'Bookings' | 'Team' | 'Money' | 'Setup' | 'Account' | 'Management';
 type NavItem = { href: string; label: string; staffLabel?: string; icon: typeof Layers; exact?: boolean; owner?: boolean; staffOnly?: boolean; platform?: boolean; group: NavGroup };
 // Navigation is grouped by the way venue teams work; existing access rules remain unchanged.
 const NAV: NavItem[] = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true, owner: true, group: 'Overview' },
-  { href: '/admin/new', label: 'New quotation', staffLabel: 'New bill', icon: FilePlus2, staffOnly: true, group: 'Operations' },
-  { href: '/admin/quotes', label: 'Bookings & quotations', staffLabel: 'Bills & payments', icon: FileText, group: 'Operations' },
-  { href: '/admin/desk', label: 'Branch desk', icon: Building2, group: 'Operations' },
-  { href: '/admin/team-tasks', label: 'Team & tasks', icon: ClipboardList, group: 'Operations' },
-  { href: '/admin/calendar', label: 'Calendar', icon: CalendarDays, group: 'Operations' },
-  { href: '/admin/pnl', label: 'Profit & loss', icon: PiggyBank, owner: true, group: 'Finance' },
-  { href: '/admin/reports', label: 'Reports & analytics', icon: BarChart3, owner: true, group: 'Finance' },
-  { href: '/admin/catalog', label: 'Services & pricing', icon: Layers, owner: true, group: 'Business management' },
-  { href: '/admin/branches', label: 'Branch management', icon: Building2, owner: true, group: 'Business management' },
-  { href: '/admin/settings', label: 'Team & business settings', icon: Settings, owner: true, group: 'Business management' },
-  { href: '/admin/messages', label: 'Messages & notifications', icon: Bell, owner: true, group: 'Business management' },
-  { href: '/admin/activity', label: 'Activity log', icon: FileClock, owner: true, group: 'System' },
-  { href: '/admin/billing', label: 'Subscription', icon: CreditCard, owner: true, group: 'System' },
-  { href: '/admin/account', label: 'My account', icon: UserCircle, owner: true, group: 'System' },
+  { href: '/admin/new', label: 'New quotation', staffLabel: 'New bill', icon: FilePlus2, staffOnly: true, group: 'Bookings' },
+  { href: '/admin/calendar', label: 'Calendar', icon: CalendarDays, group: 'Bookings' },
+  { href: '/admin/quotes', label: 'Bookings & quotations', staffLabel: 'Bills & payments', icon: FileText, group: 'Bookings' },
+  { href: '/admin/desk', label: 'Branch desk', icon: Building2, group: 'Bookings' },
+  { href: '/admin/team-tasks', label: 'Team & tasks', icon: ClipboardList, group: 'Team' },
+  { href: '/admin/pnl', label: 'Profit & loss', icon: PiggyBank, owner: true, group: 'Money' },
+  { href: '/admin/reports', label: 'Reports & analytics', icon: BarChart3, owner: true, group: 'Money' },
+  { href: '/admin/catalog', label: 'Services & pricing', icon: Layers, owner: true, group: 'Setup' },
+  { href: '/admin/branches', label: 'Branch management', icon: Building2, owner: true, group: 'Setup' },
+  { href: '/admin/settings', label: 'Team & business settings', icon: Settings, owner: true, group: 'Setup' },
+  { href: '/admin/messages', label: 'Messages & notifications', icon: Bell, owner: true, group: 'Setup' },
+  { href: '/admin/activity', label: 'Activity log', icon: FileClock, owner: true, group: 'Account' },
+  { href: '/admin/billing', label: 'Subscription', icon: CreditCard, owner: true, group: 'Account' },
+  { href: '/admin/account', label: 'My account', icon: UserCircle, owner: true, group: 'Account' },
   { href: '/admin/platform', label: 'Super admin', icon: ShieldCheck, platform: true, group: 'Management' },
 ];
 
@@ -167,7 +167,7 @@ export function AdminLayout({ children, ownerOnly = false, platformOnly = false 
   const isActive = (item: NavItem) => (item.exact ? location === item.href : location.startsWith(item.href));
   const labelOf = (item: NavItem) => (!isAdmin && item.staffLabel) || item.label;
   const searchPages = items.map((i) => ({ href: i.href, label: labelOf(i) }));
-  const groupOrder: NavGroup[] = ['Overview', 'Operations', 'Finance', 'Business management', 'System', 'Management'];
+  const groupOrder: NavGroup[] = ['Overview', 'Bookings', 'Team', 'Money', 'Setup', 'Account', 'Management'];
   const groups = groupOrder.map((name) => ({ name, items: items.filter((i) => i.group === name) })).filter((g) => g.items.length > 0);
   const pendingPlatform = (inbox?.requests ?? 0) + (inbox?.leads ?? 0);
 
@@ -242,7 +242,7 @@ export function AdminLayout({ children, ownerOnly = false, platformOnly = false 
           <CommandSearch pages={searchPages} />
           <BranchSwitcher />
           <span aria-hidden className="mx-1 hidden h-7 w-px bg-border sm:block" />
-          <Link href="/admin/new"><Button variant="gold" size="md"><Plus size={16} /> <span className="hidden sm:inline">New booking</span></Button></Link>
+          <Link href="/admin/new"><Button variant="gold" size="md"><Plus size={16} /> <span className="hidden sm:inline">{isAdmin ? 'New booking' : 'New bill'}</span></Button></Link>
           <NotificationsMenu isAdmin={isAdmin} />
           <ProfileMenu session={session} isAdmin={isAdmin} onSignOut={() => void doSignOut()} />
         </header>

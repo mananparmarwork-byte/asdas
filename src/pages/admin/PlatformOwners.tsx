@@ -119,7 +119,7 @@ export function AddOwnerModal({ onClose, prefill }: { onClose: () => void; prefi
                 </div>
                 <div className="flex flex-wrap gap-2">{[30, 90, 180, 365].map((n) => <button key={n} type="button" onClick={() => setUntil(ymd(addDays(n)))} className="rounded-full border border-border px-3 py-1 text-xs text-text-secondary hover:text-text">+{n === 365 ? '1 year' : `${n} days`}</button>)}</div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {([['paid', 'They paid me', 'Cash, UPI or bank transfer'], ['free', 'Free access', 'You are giving it free']] as const).map(([k, t, s]) => (
+                  {([['paid', 'They paid me', 'Cash or UPI'], ['free', 'Free access', 'You are giving it free']] as const).map(([k, t, s]) => (
                     <button key={k} type="button" onClick={() => setKind(k)} className={cn('rounded-xl border p-3 text-left transition-colors', kind === k ? 'border-gold bg-gold/10' : 'border-border hover:border-gold/50')}><p className="text-sm font-medium text-text">{t}</p><p className="text-xs text-text-secondary">{s}</p></button>
                   ))}
                 </div>
@@ -174,7 +174,7 @@ function DecideModal({ req, onClose }: { req: PlatformRequest; onClose: () => vo
               {newBranches.length > 0 && <p>New branch{newBranches.length === 1 ? '' : 'es'}: <span className="text-text">{newBranches.map((b) => b.name).join(', ')}</span></p>}
               {renewing && Number(quote?.extras) > 0 && <p>Existing extra branches: <span className="text-text">{quote?.extras}</span>, they want to keep <span className="text-text">{quote?.keep}</span>{Number(quote?.keep) < Number(quote?.extras) ? ' (the rest will be switched off, data kept)' : ''}.</p>}
               <p>Transaction ID: <span className="font-mono text-text">{req.payload.reference || '—'}</span> · they say they paid <span className="text-text">{req.payload.amount ? inr(Number(req.payload.amount)) : '—'}</span> {req.payload.paidOn ? `on ${fmtDate(String(req.payload.paidOn))}` : ''}</p>
-              <p>Check this in your bank / UPI app before approving. Current plan ends: <span className="text-text">{req.periodEnd ? fmtDate(req.periodEnd) : '—'}</span></p>
+              <p>Check this in your UPI app before approving. Current plan ends: <span className="text-text">{req.periodEnd ? fmtDate(req.periodEnd) : '—'}</span></p>
             </div>
           )}
           {req.message && <p className="mt-2 whitespace-pre-line text-xs text-text-secondary">{req.message}</p>}
@@ -267,7 +267,6 @@ export function SettingsTab() {
           <Field label="Extra branch fee (₹ per MONTH)" hint="per branch, every month"><Input type="number" min={0} value={c.branchPrice} onChange={(e) => set('branchPrice', Number(e.target.value) || 0)} inputMode="numeric" /></Field>
           <Field label="Your UPI ID"><Input value={c.upi} onChange={(e) => set('upi', e.target.value)} placeholder="name@bank" /></Field>
           <Field label="Name on the UPI / account"><Input value={c.payee} onChange={(e) => set('payee', e.target.value)} /></Field>
-          <Field label="Bank details" hint="optional" className="sm:col-span-2"><Textarea rows={3} value={c.bankText} onChange={(e) => set('bankText', e.target.value)} placeholder={'Account name\nAccount number\nIFSC'} /></Field>
           <Field label="Payment instructions" className="sm:col-span-2"><Textarea rows={2} value={c.instructions} onChange={(e) => set('instructions', e.target.value)} /></Field>
           <div className="sm:col-span-2"><Switch checked={c.allowSelfSignup} onChange={(v) => set('allowSelfSignup', v)} label="Allow people to create a business by themselves" description="Keep this OFF for manual access. Also turn off “Allow new users to sign up” in Supabase → Authentication." /></div>
         </div>

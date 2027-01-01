@@ -37,7 +37,7 @@ export const FEATURES = [
   'Calendar with free-time check and double-booking protection',
   'Manage several branches: separate bills, staff and calendar per branch',
   'Branch-wise reports and a combined view of all branches',
-  'Payment tracking: advance, balance, cash, UPI and bank',
+  'Payment tracking: advance, balance, cash and UPI',
   'Owner dashboard: revenue and bookings by day, week, month or any dates',
   'Employee logins with permissions you control',
   'Full activity log: edits, deletions, payments, who did what',

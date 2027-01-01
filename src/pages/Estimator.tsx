@@ -375,16 +375,20 @@ export function Estimator({ embedded = false, editRef = '' }: { embedded?: boole
 
         {/* 1 — event details */}
         <Card>
-          <div className="border-b border-border/70 px-5 py-4"><p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gold">Step 1</p><h2 className="text-base font-semibold text-text">Event details</h2></div>
-          <div className="grid gap-4 p-5 sm:grid-cols-2">
+          <div className="border-b border-border/70 px-5 py-4"><p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gold">Step 1</p><h2 className="text-base font-semibold text-text">Customer &amp; event</h2></div>
+          <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+            <h3 className="col-span-full border-b border-border/70 pb-1 text-xs font-semibold uppercase tracking-wide text-gold">1 · Customer</h3>
             <Field label="Customer name" required error={errors.name}><Input value={details.name} onChange={(e) => set('name', e.target.value)} placeholder="Full name" autoComplete="name" /></Field>
             <Field label="Mobile number" required error={errors.mobile} hint="10 digits"><Input value={details.mobile} onChange={(e) => set('mobile', e.target.value)} inputMode="tel" placeholder="98765 43210" autoComplete="tel" /></Field>
             <Field label="E-mail" error={errors.email} hint="Optional · for payment reminders"><Input type="email" value={details.email} onChange={(e) => set('email', e.target.value.trim())} inputMode="email" placeholder="name@example.com" autoComplete="email" /></Field>
+            <h3 className="col-span-full border-b border-border/70 pb-1 text-xs font-semibold uppercase tracking-wide text-gold">2 · Event</h3>
             <Field label="Event type" required error={errors.eventType}>
               <Select value={details.eventType} onChange={(e) => set('eventType', e.target.value)}><option value="">Choose event type</option>{EVENT_TYPES.map((t) => <option key={t}>{t}</option>)}</Select>
             </Field>
-            {details.eventType === 'Other' ? <Field label="Occasion" required error={errors.otherEventType}><Input value={details.otherEventType} onChange={(e) => set('otherEventType', e.target.value)} placeholder="e.g. Baby shower" /></Field> : <div className="hidden sm:block" />}
+            {details.eventType === 'Other' ? <Field label="Occasion" required error={errors.otherEventType}><Input value={details.otherEventType} onChange={(e) => set('otherEventType', e.target.value)} placeholder="e.g. Baby shower" /></Field> : null}
             <Field label="Number of guests" required error={errors.guests} hint="Food is priced per guest"><Input type="number" min={1} value={details.guests} onChange={(e) => set('guests', e.target.value)} inputMode="numeric" /></Field>
+            <Field as="div" label="Event date & time" required className="col-span-full"><DatePicker value={details.eventDate} slots={slots} booked={booked} error={errors.eventDate} allowPast={editQuote ? quoteDates(editQuote.customer) : []} onChange={(v) => { set('eventDate', v); }} onSlotsChange={setSlots} /></Field>
+            <h3 className="col-span-full border-b border-border/70 pb-1 text-xs font-semibold uppercase tracking-wide text-gold">3 · Bill details (optional)</h3>
             <Field label="Bill number" error={errors.billNumber} hint={editing ? 'Locked' : isAdmin ? 'Automatic · you can change it' : session ? 'Automatic' : 'Given when saved'}>
               <Input value={shownNumber} onChange={(e) => set('billNumber', e.target.value)} readOnly={!isAdmin || editing} disabled={editing || !session} placeholder={session ? 'Loading…' : 'Assigned when saved'} className={cn('font-mono', (!isAdmin || editing) && 'cursor-not-allowed text-gold')} aria-readonly={!isAdmin || editing} />
             </Field>
@@ -395,7 +399,6 @@ export function Estimator({ embedded = false, editRef = '' }: { embedded?: boole
                   : <Select value={branchId ?? ''} onChange={(e) => setBranchPick(e.target.value)}>{activeBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>}
               </Field>
             )}
-            <Field as="div" label="Event date & time" required className="sm:col-span-2"><DatePicker value={details.eventDate} slots={slots} booked={booked} error={errors.eventDate} allowPast={editQuote ? quoteDates(editQuote.customer) : []} onChange={(v) => { set('eventDate', v); }} onSlotsChange={setSlots} /></Field>
             <Field label="Customer GST number" hint="Optional · shown on the bill"><Input value={details.customerGstNumber} onChange={(e) => set('customerGstNumber', e.target.value.toUpperCase().slice(0, 15))} placeholder="22AAAAA0000A1Z5" /></Field>
             <Field label="Customer PAN number" error={errors.customerPan} hint="Optional · shown on the bill"><Input value={details.customerPan} onChange={(e) => set('customerPan', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))} placeholder="ABCDE1234F" className="font-mono" autoCapitalize="characters" spellCheck={false} /></Field>
           </div>
@@ -455,7 +458,7 @@ export function Estimator({ embedded = false, editRef = '' }: { embedded?: boole
                           const on = Boolean(selections[item.id]);
                           const price = priceOverrides[item.id] ?? item.price;
                           return (
-                            <div key={item.id} className={cn('flex flex-col gap-3 rounded-xl border p-4 transition-colors sm:flex-row sm:items-center', on ? 'border-gold/60 bg-gold/[0.06]' : 'border-border bg-input/40 hover:border-steel-blue/60')}>
+                            <div key={item.id} className={cn('flex flex-col gap-3 rounded-xl border border-l-4 px-3 py-2.5 transition-colors sm:flex-row sm:items-center', on ? 'border-gold bg-gold/10 shadow-sm' : 'border-border bg-surface hover:border-steel-blue')}>
                               <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
                                 <input type="checkbox" checked={on} onChange={(e) => toggleItem(item, e.target.checked)} className="mt-1 size-4 accent-[#3478F6]" aria-label={`Select ${item.name}`} />
                                 <span className="min-w-0"><span className="block text-sm font-semibold text-text">{item.name}</span><span className="mt-0.5 block text-xs text-text-secondary">{item.description}</span></span>

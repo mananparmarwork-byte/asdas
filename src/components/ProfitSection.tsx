@@ -1,22 +1,12 @@
 import { useMemo } from 'react';
 import { Link } from 'wouter';
-import { AlertTriangle, ArrowUpRight, Banknote, PiggyBank, Receipt, TrendingDown, Percent } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight  } from 'lucide-react';
 import { Badge, Card, CardHeader } from './ui';
+import { quotePaymentState } from '@/lib/pricing';
 import { cn, fmtDate, inr, inrCompact } from '@/lib/format';
 import { LOW_MARGIN, marginText, profitSeries, profitSummary } from '@/lib/profit';
 import type { Resolved } from '@/lib/range';
 import type { Quote } from '@/lib/types';
-
-function Tile({ icon, label, value, tone, note, hero }: { icon: React.ReactNode; label: string; value: string; tone?: 'good' | 'bad'; note?: string; hero?: boolean }) {
-  return (
-    <Card className={cn('lift p-5', hero && 'sm:col-span-2 xl:col-span-2', hero && (tone === 'bad' ? 'border-error/30 bg-error-bg' : 'border-success/30 bg-success-bg'))}>
-      <span className="grid size-10 place-items-center rounded-xl bg-surface-hover text-gold">{icon}</span>
-      <p className="mt-4 text-xs text-text-secondary">{label}</p>
-      <p className={cn('mt-1 font-semibold leading-none tracking-tight tabular', hero ? 'text-[38px]' : 'text-[28px]', tone === 'good' ? 'text-success' : tone === 'bad' ? 'text-error' : 'text-text')}>{value}</p>
-      {note && <p className="mt-2 text-[11px] text-text-secondary">{note}</p>}
-    </Card>
-  );
-}
 
 /** Revenue and cost bars per period, with the profit as a line (can go below zero). */
 function ProfitChart({ labels, data }: { labels: string[]; data: { revenue: number; costs: number; profit: number }[] }) {
@@ -58,6 +48,7 @@ export function ProfitSection({ quotes, period }: { quotes: Quote[]; period: Res
   const series = useMemo(() => profitSeries(quotes, period), [quotes, period]);
   const best = useMemo(() => [...sum.rows].sort((a, b) => b.profit - a.profit).slice(0, 6), [sum]);
   const loss = sum.profit < 0;
+  const due = sum.rows.reduce((a, r) => a + quotePaymentState(r.quote.pricing).balance, 0);
 
   return (
     <section className="space-y-4" aria-label="Profit">
@@ -77,23 +68,25 @@ export function ProfitSection({ quotes, period }: { quotes: Quote[]; period: Res
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
-        <Tile hero icon={loss ? <TrendingDown size={19} /> : <PiggyBank size={19} />} label="Net profit" value={inrCompact(sum.profit)} tone={loss ? 'bad' : 'good'} note={sum.events ? `${marginText(sum.margin)} margin · ${inrCompact(sum.profit / sum.events)} average per event` : 'No booked events in this period'} />
-        <Tile icon={<Receipt size={19} />} label="Revenue (without GST)" value={inrCompact(sum.revenue)} note={`${sum.events} booked event${sum.events === 1 ? '' : 's'}`} />
-        <Tile icon={<TrendingDown size={19} />} label="Total costs" value={inrCompact(sum.costs)} note={`${sum.withCosts} event${sum.withCosts === 1 ? '' : 's'} with costs added`} />
-        <Tile icon={<Banknote size={19} />} label="Cash in hand" value={inrCompact(sum.cash)} tone={sum.cash < 0 ? 'bad' : undefined} note={`${inrCompact(sum.received)} collected − costs`} />
-        <Tile icon={<Percent size={19} />} label="Profit margin" value={marginText(sum.margin)} tone={sum.events === 0 ? undefined : sum.margin < LOW_MARGIN ? 'bad' : 'good'} note={`flagged below ${LOW_MARGIN}%`} />
-      </div>
+      <Card className="p-5">
+        <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
+          {([['Money from events', sum.revenue, `${sum.events} booked event${sum.events === 1 ? '' : 's'}, without GST`, 'bg-info/10 text-text'], ['−'], ['Money you pay out', sum.costs, 'Food, staff, decoration and other costs', 'bg-warning-bg text-text'], ['='], [loss ? 'Your loss' : 'Your profit', Math.abs(sum.profit), sum.missing.length ? 'Some costs are still missing' : 'What you keep', loss ? 'bg-error-bg text-error' : 'bg-success-bg text-success']] as const).map((x) => x.length === 1
+            ? <span key={x[0]} className="text-center text-2xl font-semibold text-text-secondary">{x[0]}</span>
+            : <div key={x[0]} className={cn('rounded-xl p-4', x[3])}><p className="text-xs text-text-secondary">{x[0]}</p><p className="mt-1 text-2xl font-semibold tabular">{inr(x[1])}</p><p className="mt-1 text-[11px] text-text-secondary">{x[2]}</p></div>)}
+        </div>
+        {sum.revenue > 0 && <p className={cn('mt-4 text-sm font-medium', sum.margin < LOW_MARGIN ? 'text-error' : 'text-text')}>{loss ? `For every ₹100 you earn, you lose ₹${Math.abs(Math.round(sum.margin))}.` : `For every ₹100 you earn, you keep ₹${Math.round(sum.margin)}.`}</p>}
+        <p className="mt-2 border-t border-border/70 pt-3 text-sm text-text-secondary">Received from customers so far: <strong className="text-text">{inr(sum.received)}</strong> · Still to collect: <strong className={due > 0 ? 'text-error' : 'text-text'}>{inr(due)}</strong> <span className="text-xs">(both include GST)</span></p>
+      </Card>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <CardHeader title="Revenue, costs and profit" subtitle={`${period.label} · by ${period.gran}`}
+          <CardHeader title="Earned, paid out and profit" subtitle={`${period.label} · by ${period.gran}`}
             action={<span className="flex flex-wrap items-center gap-3 text-[11px] text-text-secondary"><span className="inline-flex items-center gap-1"><i className="size-2.5 rounded-sm bg-[#3478F6]" />Revenue</span><span className="inline-flex items-center gap-1"><i className="size-2.5 rounded-sm bg-[#E9A23B]" />Costs</span><span className="inline-flex items-center gap-1"><i className="h-0.5 w-3.5 rounded bg-[#16A36A]" />Profit</span></span>} />
           <div className="px-3 py-4 sm:px-5"><ProfitChart labels={period.buckets.map((b) => b.label)} data={series} /></div>
         </Card>
 
         <Card>
-          <CardHeader title="Where the money goes" subtitle="Costs by type" />
+          <CardHeader title="Where your money goes" subtitle="What you pay out, by type" />
           {sum.byCategory.length === 0 ? <p className="px-5 py-10 text-center text-sm text-text-secondary">No costs added in this period yet.</p> : (
             <div className="space-y-4 p-5">
               <div className="flex h-3 overflow-hidden rounded-full bg-input" role="img" aria-label="Cost split">

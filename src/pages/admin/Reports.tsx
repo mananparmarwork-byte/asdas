@@ -58,7 +58,6 @@ export function Reports() {
   if (isLoading) return <Spinner label="Loading reports" />;
 
   const sum = rows.reduce((a, q) => { const p = quotePaymentState(q.pricing); return { total: a.total + q.pricing.grandTotal, recv: a.recv + p.received, bal: a.bal + p.balance, booked: a.booked + (q.status === 'confirmed' ? 1 : 0) }; }, { total: 0, recv: 0, bal: 0, booked: 0 });
-  const profit = rows.filter((q) => q.status === 'confirmed').reduce((a, q) => { const x = quoteProfit(q); return { costs: a.costs + x.costs, net: a.net + x.profit }; }, { costs: 0, net: 0 });
   const title = `Report — ${r.label}${viewBranch ? ` · ${viewBranch.name}` : ''}${payFilter === 'all' ? '' : payFilter === 'paid' ? ' · Paid' : ' · Unpaid'}`;
   const fileKey = `${r.from}_${r.to}`;
 
@@ -98,9 +97,9 @@ export function Reports() {
         </div>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
-        {[['Quotations', String(rows.length)], ['Booked', String(sum.booked)], ['Total value', inrCompact(sum.total)], ['Collected', inrCompact(sum.recv)], ['Outstanding', inrCompact(sum.bal)], ...(isAdmin ? [['Costs (booked)', inrCompact(profit.costs)], ['Net profit (booked)', inrCompact(profit.net)]] : [])].map(([l, v]) => (
-          <Card key={l} className="p-5"><p className="text-xs text-text-secondary">{l}</p><p className={`mt-1 text-2xl font-semibold tabular ${l === 'Net profit (booked)' ? (profit.net < 0 ? 'text-error' : 'text-success') : 'text-text'}`}>{v}</p></Card>
+      <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
+        {[['All quotations', String(rows.length)], ['Booked events', String(sum.booked)], ['Total bill value', inrCompact(sum.total)], ['Money received', inrCompact(sum.recv)], ['Still to collect', inrCompact(sum.bal)]].map(([l, v]) => (
+          <Card key={l} className="p-5"><p className="text-xs text-text-secondary">{l}</p><p className="mt-1 text-2xl font-semibold tabular text-text">{v}</p></Card>
         ))}
       </div>
 

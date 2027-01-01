@@ -125,3 +125,18 @@ button, a { -webkit-tap-highlight-color: transparent; }
 main { animation: enter .25s ease-out; }
 @keyframes enter { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { main, .loadbar { animation: none; } }
+
+/* Standard sizing: everything is set in rem, so this makes the whole app more compact. */
+html { font-size: 15px; }
+@media (min-width: 768px) { html { font-size: 14px; } }
+/* phones zoom into fields smaller than 16px */
+@media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
+
+/* Button motion, the same everywhere. */
+button, a > button, [role="tab"], summary { cursor: pointer; transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease, color .16s ease, filter .16s ease; }
+@media (hover: hover) { button:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 6px 16px -8px rgb(9 19 38 / .35); filter: brightness(1.03); } }
+button:not(:disabled):active { transform: scale(.96); box-shadow: none; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+/* selected choices stand out from the rest */
+[role="tab"][aria-selected="true"], button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--color-gold); }
+@media (prefers-reduced-motion: reduce) { button, [role="tab"], summary { transition: none; } button:hover, button:active { transform: none !important; } }
