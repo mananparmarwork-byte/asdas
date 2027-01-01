@@ -31,10 +31,10 @@ const NAV: NavItem[] = [
   { href: '/admin/team-tasks', label: 'Team & tasks', icon: ClipboardList, group: 'Team' },
   { href: '/admin/pnl', label: 'Profit & loss', icon: PiggyBank, owner: true, group: 'Money' },
   { href: '/admin/reports', label: 'Reports & analytics', icon: BarChart3, owner: true, group: 'Money' },
-  { href: '/admin/catalog', label: 'Services & pricing', icon: Layers, owner: true, group: 'Setup' },
+  { href: '/admin/catalog', label: 'Menu & services', icon: Layers, owner: true, group: 'Setup' },
   { href: '/admin/branches', label: 'Branch management', icon: Building2, owner: true, group: 'Setup' },
   { href: '/admin/settings', label: 'Team & business settings', icon: Settings, owner: true, group: 'Setup' },
-  { href: '/admin/messages', label: 'Messages & notifications', icon: Bell, owner: true, group: 'Setup' },
+  { href: '/admin/messages', label: 'Messages & notifications', icon: Bell, owner: true, group: 'Overview' },
   { href: '/admin/activity', label: 'Activity log', icon: FileClock, owner: true, group: 'Account' },
   { href: '/admin/billing', label: 'Subscription', icon: CreditCard, owner: true, group: 'Account' },
   { href: '/admin/account', label: 'My account', icon: UserCircle, owner: true, group: 'Account' },
@@ -43,7 +43,7 @@ const NAV: NavItem[] = [
 
 const TITLES: [string, string][] = [
   ['/admin/team-tasks', 'Team & tasks'], ['/admin/desk', 'Branch desk'], ['/admin/new', 'New quotation'], ['/admin/edit', 'Edit quotation'], ['/admin/quotes', 'Quotations'], ['/admin/calendar', 'Calendar'], ['/admin/activity', 'Activity'],
-  ['/admin/catalog', 'Catalog'], ['/admin/billing', 'Plan & subscription'], ['/admin/branches', 'Branches'], ['/admin/messages', 'Messages'], ['/admin/account', 'My account'], ['/admin/platform', 'Super admin'], ['/admin/reports', 'Reports'], ['/admin/pnl', 'Profit & Loss'], ['/admin/settings', 'Settings'], ['/admin', 'Dashboard'],
+  ['/admin/catalog', 'Menu & services'], ['/admin/billing', 'Plan & subscription'], ['/admin/branches', 'Branches & logins'], ['/admin/messages', 'Messages'], ['/admin/account', 'My account'], ['/admin/platform', 'Super admin'], ['/admin/reports', 'Reports'], ['/admin/pnl', 'Profit & Loss'], ['/admin/settings', 'Settings'], ['/admin', 'Dashboard'],
 ];
 
 const IDLE_MINUTES = 30;

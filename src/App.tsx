@@ -14,7 +14,6 @@ import { MyTasks } from '@/pages/MyTasks';
 import { Desk } from '@/pages/admin/Desk';
 import { Enquiry } from '@/pages/Enquiry';
 import { Legal } from '@/pages/Legal';
-import { BranchesPage } from '@/pages/admin/BranchesPage';
 import { MessagesPage } from '@/pages/admin/MessagesPage';
 import { PlatformPage } from '@/pages/admin/PlatformPage';
 import { AccountPage } from '@/pages/admin/AccountPage';
@@ -24,7 +23,6 @@ import { Login } from '@/pages/Login';
 import { Overview } from '@/pages/admin/Overview';
 import { Quotes } from '@/pages/admin/Quotes';
 import { CalendarPage } from '@/pages/admin/CalendarPage';
-import { CatalogPage } from '@/pages/admin/CatalogPage';
 import { Reports } from '@/pages/admin/Reports';
 import { PnL } from '@/pages/admin/PnL';
 import { SettingsPage } from '@/pages/admin/SettingsPage';
@@ -126,10 +124,10 @@ export default function App() {
             <Route path="/admin/new"><AdminLayout><Estimator embedded /></AdminLayout></Route>
             <Route path="/admin/edit/:reference">{(p) => <AdminLayout><Estimator embedded editRef={decodeURIComponent(p.reference)} /></AdminLayout>}</Route>
             <Route path="/admin/calendar"><AdminLayout><CalendarPage /></AdminLayout></Route>
-            <Route path="/admin/catalog"><AdminLayout ownerOnly><CatalogPage /></AdminLayout></Route>
+            <Route path="/admin/catalog"><AdminLayout ownerOnly><SettingsPage key="menu" initialTab="menu" /></AdminLayout></Route>
             <Route path="/admin/account"><AdminLayout><AccountRoute /></AdminLayout></Route>
             <Route path="/admin/billing"><AdminLayout ownerOnly><SettingsPage initialTab="subscription" /></AdminLayout></Route>
-            <Route path="/admin/branches"><AdminLayout ownerOnly><BranchesPage /></AdminLayout></Route>
+            <Route path="/admin/branches"><AdminLayout ownerOnly><SettingsPage key="team" initialTab="team" /></AdminLayout></Route>
             <Route path="/admin/messages"><AdminLayout ownerOnly><MessagesPage /></AdminLayout></Route>
             <Route path="/admin/platform"><AdminLayout platformOnly><PlatformPage /></AdminLayout></Route>
             <Route path="/admin/activity"><AdminLayout ownerOnly><ActivityPage /></AdminLayout></Route>

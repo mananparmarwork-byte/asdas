@@ -1,6 +1,7 @@
-import { Link } from 'wouter';
+import { CatalogPage } from './CatalogPage';
+import { BranchesPage } from './BranchesPage';
 import { useEffect, useState } from 'react';
-import { Building2, CreditCard, Database, DatabaseBackup, Eye, FileClock, Globe, Hash, Loader2, Save, UserCircle, Users, Wallet } from 'lucide-react';
+import { Building2, CreditCard, Database, DatabaseBackup, Eye, FileClock, Globe, Hash, Loader2, Save, UserCircle, UtensilsCrossed, Wallet } from 'lucide-react';
 import { ActivityTab, BillingTab, TeamTab } from './SettingsExtra';
 import { BackupPanel } from './BackupPanel';
 import { EnquiryLinkTab } from './EnquiryLinkTab';
@@ -16,16 +17,17 @@ import { buildBillBlob } from '@/pdf/generate';
 import { usePdfPreview } from '@/components/PdfPreview';
 import { cn } from '@/lib/format';
 
-export type Tab = 'business' | 'payment' | 'enquiry' | 'billing' | 'team' | 'activity' | 'backup' | 'system' | 'subscription' | 'account';
+export type Tab = 'menu' | 'business' | 'payment' | 'enquiry' | 'billing' | 'team' | 'activity' | 'backup' | 'system' | 'subscription' | 'account';
 const GROUPS: { name: string; tabs: { id: Tab; label: string; icon: React.ReactNode }[] }[] = [
   { name: 'Business', tabs: [
     { id: 'business', label: 'Business & bills', icon: <Building2 size={17} /> },
+    { id: 'menu', label: 'Menu & services', icon: <UtensilsCrossed size={17} /> },
     { id: 'payment', label: 'Payments', icon: <Wallet size={17} /> },
     { id: 'enquiry', label: 'Enquiry link', icon: <Globe size={17} /> },
     { id: 'billing', label: 'Bill numbers', icon: <Hash size={17} /> },
   ] },
   { name: 'Team & data', tabs: [
-    { id: 'team', label: 'Branch manager logins', icon: <Users size={17} /> },
+    { id: 'team', label: 'Branches & logins', icon: <Building2 size={17} /> },
     { id: 'activity', label: 'Activity', icon: <FileClock size={17} /> },
     { id: 'backup', label: 'Backup & restore', icon: <DatabaseBackup size={17} /> },
     { id: 'system', label: 'System', icon: <Database size={17} /> },
@@ -35,6 +37,19 @@ const GROUPS: { name: string; tabs: { id: Tab; label: string; icon: React.ReactN
     { id: 'account', label: 'My account', icon: <UserCircle size={17} /> },
   ] },
 ];
+
+/** Branches and the people who sign in to run them, in one place. */
+function BranchesAndLogins() {
+  const [part, setPart] = useState<'branches' | 'logins'>('branches');
+  return (
+    <div className="space-y-5">
+      <div role="tablist" aria-label="Branches and logins" className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1">
+        {([['branches', 'Branches'], ['logins', 'Manager logins & access']] as const).map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={part === k} onClick={() => setPart(k)} className={cn('rounded-xl px-4 py-2 text-sm font-semibold', part === k ? 'bg-gold text-text-on-gold' : 'text-text-secondary hover:bg-surface-hover')}>{t}</button>)}
+      </div>
+      {part === 'branches' ? <BranchesPage /> : <TeamTab />}
+    </div>
+  );
+}
 
 export function SettingsPage({ initialTab = 'business' }: { initialTab?: Tab }) {
   const { toast, confirm } = useUi();
@@ -98,7 +113,7 @@ export function SettingsPage({ initialTab = 'business' }: { initialTab?: Tab }) 
                   <p className="hidden px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-text-disabled lg:block">{g.name}</p>
                   {tabs.map((t) => (
                     <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}
-                      className={cn('flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors lg:w-full', tab === t.id ? 'bg-gold text-text-on-gold shadow-sm' : 'border border-border bg-surface text-text-secondary hover:bg-surface-hover hover:text-text lg:border-transparent lg:bg-transparent')}>
+                      className={cn('flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors lg:w-full', tab === t.id ? 'bg-gold text-text-on-gold shadow-sm' : 'text-text-secondary hover:bg-surface-hover hover:text-text lg:border-transparent lg:bg-transparent')}>
                       {t.icon}{t.label}
                     </button>
                   ))}
@@ -106,7 +121,6 @@ export function SettingsPage({ initialTab = 'business' }: { initialTab?: Tab }) 
               );
             })}
           </div>
-        <div className="mt-3 space-y-1 border-t border-border/70 pt-3">{[['/admin/catalog', 'Services & pricing'], ['/admin/branches', 'Branch management']].map(([h, t]) => <Link key={h} href={h} className="block rounded-xl border border-border px-3 py-2 text-sm font-medium text-text-secondary hover:border-gold hover:text-text">{t}</Link>)}</div>
         </nav>
 
         <div className="min-w-0 space-y-6">
@@ -158,7 +172,8 @@ export function SettingsPage({ initialTab = 'business' }: { initialTab?: Tab }) 
 
       {tab === 'enquiry' && <EnquiryLinkTab />}
       {tab === 'billing' && <BillingTab />}
-      {tab === 'team' && <TeamTab />}
+      {tab === 'menu' && <CatalogPage />}
+      {tab === 'team' && <BranchesAndLogins />}
       {tab === 'activity' && <ActivityTab />}
       {tab === 'backup' && showBackup && <BackupPanel viewing={backup.viewing} />}
       {tab === 'subscription' && <BillingPage />}
